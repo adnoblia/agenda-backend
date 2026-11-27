@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16.1
+        env:
+          POSTGRES_USER: agenda
+          POSTGRES_PASSWORD: agenda
+          POSTGRES_DB: agenda
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U agenda" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://agenda_app:agenda_app@localhost:5432/agenda_test
+      TEST_MIGRATION_DATABASE_URL: postgres://agenda:agenda@localhost:5432/agenda_test
+      TEST_REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Create the application role and the test database
+        env:
+          PGPASSWORD: agenda
+        run: |
+          psql -h localhost -U agenda -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE DATABASE agenda_test OWNER agenda;
+          CREATE ROLE agenda_app LOGIN PASSWORD 'agenda_app' NOSUPERUSER NOBYPASSRLS;
+          SQL
+          psql -h localhost -U agenda -d agenda_test -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT CONNECT ON DATABASE agenda_test TO agenda_app;
+          GRANT USAGE ON SCHEMA public TO agenda_app;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO agenda_app;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO agenda_app;
+          SQL
+
+      - name: End-to-end tests (migrations run first, as the owner role)
+        run: npm run test:e2e
