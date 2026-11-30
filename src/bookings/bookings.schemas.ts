@@ -1,19 +1,33 @@
 import { z } from 'zod';
+import { normalizarTelefonoWhatsApp } from '../common/validators/phone.js';
 
 const email = z.email().max(254).transform((value) => value.trim().toLowerCase());
-const phone = z.string().trim().min(3).max(40).regex(/^[+0-9 ()-]+$/, 'Digits, spaces, + ( ) - only');
+
+/** Las reservas se confirman y se recuerdan en WhatsApp, así que el número es obligatorio y se almacena en forma E.164. */
+const telefonoWhatsApp = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    const normalizado = normalizarTelefonoWhatsApp(value);
+    if (normalizado) return normalizado;
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Dame un número de WhatsApp con código de país, p.ej. +54 11 5555-0100',
+    });
+    return z.NEVER;
+  });
 
 export const customerDetailsSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   email: email.optional(),
-  phone: phone.optional(),
+  phone: telefonoWhatsApp,
 });
 export type CustomerDetails = z.infer<typeof customerDetailsSchema>;
 
 const startsAt = z.iso.datetime({ offset: true });
 const notes = z.string().trim().max(1000).optional();
 
-/** Anonymous booking: the client gives their details and gets a manage token back. */
+/** Reserva anónima: el cliente proporciona sus detalles y recibe un token de gestión. */
 export const publicBookingSchema = z.strictObject({
   serviceId: z.uuid(),
   resourceId: z.uuid(),
@@ -23,7 +37,7 @@ export const publicBookingSchema = z.strictObject({
 });
 export type PublicBooking = z.infer<typeof publicBookingSchema>;
 
-/** Booking entered by staff: a walk-in or a phone call. */
+/** Reserva ingresada por personal: una visita o una llamada telefónica. */
 export const staffBookingSchema = z
   .strictObject({
     serviceId: z.uuid(),
@@ -35,7 +49,7 @@ export const staffBookingSchema = z
     notes,
   })
   .refine((v) => (v.customerId === undefined) !== (v.customer === undefined), {
-    message: 'Give either customerId or customer',
+    message: 'Dame customerId o customer',
     path: ['customerId'],
   });
 export type StaffBooking = z.infer<typeof staffBookingSchema>;
@@ -50,14 +64,17 @@ export type Cancel = z.infer<typeof cancelSchema>;
 
 export const listBookingsQuerySchema = z
   .strictObject({
-    /** Instants (with offset). The window is half-open: [from, to). */
+    /** Instantes (con desplazamiento). La ventana es semiabierta: [desde, hasta). */
     from: startsAt,
     to: startsAt,
     resourceId: z.uuid().optional(),
   })
-  .refine((q) => Date.parse(q.from) < Date.parse(q.to), { message: 'from must be before to', path: ['to'] })
+  .refine((q) => Date.parse(q.from) < Date.parse(q.to), {
+    message: 'desde debe ser antes de hasta',
+    path: ['to'],
+  })
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 31 * 86_400_000, {
-    message: 'The window can be at most 31 days',
+    message: 'La ventana puede tener como máximo 31 días',
     path: ['to'],
   });
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;

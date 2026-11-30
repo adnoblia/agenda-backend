@@ -35,6 +35,14 @@ export const envSchema = z.object({
   MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
   SMTP_URL: z.url().optional(),
   MAIL_FROM: z.string().min(3).max(200).default('Agenda <no-reply@localhost>'),
+  /** meta: WhatsApp Cloud API. log: write messages to the log (development). memory: keep them in process (tests). */
+  WHATSAPP_PROVIDER: z.enum(['meta', 'log', 'memory']).default('log'),
+  /** Permanent or system-user token of the Meta app, for WHATSAPP_PROVIDER=meta. */
+  WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+  /** The phone number id of the WhatsApp Business number that sends the messages. */
+  WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+  /** Language code of the approved message templates, e.g. es_AR. */
+  WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(2).max(10).default('es_AR'),
 });
 
 export type Env = z.infer<typeof envSchema>;

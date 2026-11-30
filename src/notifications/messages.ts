@@ -111,6 +111,14 @@ ${f.businessPhone ? `<p>${escapeHtml(phone)}</p>` : ''}
   return { subject, text, html };
 }
 
+/**
+ * The body variables of a WhatsApp template, in the order the templates expect them:
+ * customer, business, service, resource, and when.
+ */
+export function whatsappParams(f: BookingFacts): string[] {
+  return [f.customerName, f.businessName, f.serviceName, f.resourceName, formatWhen(f.startsAt, f.timezone)];
+}
+
 export const bookingMessages = {
   confirmed: (f: BookingFacts) => render('confirmed', f),
   requested: (f: BookingFacts) => render('requested', f),

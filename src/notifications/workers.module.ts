@@ -11,6 +11,7 @@ import { NOTIFICATIONS_QUEUE } from './notifications.constants.js';
 import { NotificationSender } from './notification-sender.service.js';
 import { OutboxRelay } from './outbox-relay.service.js';
 import { ReminderScheduler } from './reminder-scheduler.service.js';
+import { TRANSPORTE_WHATSAPP, transporteWhatsAppPara } from './whatsapp-transport.js';
 
 const redis = new URL(env.REDIS_URL);
 
@@ -46,6 +47,7 @@ const redis = new URL(env.REDIS_URL);
     HoldSweeper,
     NotificationSender,
     NotificationProcessor,
+    { provide: TRANSPORTE_WHATSAPP, useFactory: () => transporteWhatsAppPara(env) },
   ],
 })
 export class WorkersModule {}

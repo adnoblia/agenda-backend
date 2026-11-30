@@ -113,7 +113,7 @@ describe('Locations (sedes) and their time zones (e2e)', () => {
       serviceId: s.serviceId,
       resourceId: undefined as unknown as string,
       startsAt,
-      customer: { name: 'Cliente', email: `loc-${uniqueSuffix()}@example.test` },
+      customer: { phone: '+5491155550100', name: 'Cliente', email: `loc-${uniqueSuffix()}@example.test` },
     });
     const resources = await api().get(`/api/v1/tenants/${s.tenantId}/resources`).set(bearer(owner)).expect(200);
     const resourceId = resources.body[0].id as string;

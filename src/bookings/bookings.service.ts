@@ -6,6 +6,7 @@ import type { User } from '../identity/user.entity.js';
 import { DatabaseContext } from '../database/database-context.js';
 import { isPgError, PG_EXCLUSION_VIOLATION, PG_UNIQUE_VIOLATION } from '../database/pg-errors.js';
 import { DomainError } from '../common/errors/domain.error.js';
+import { normalizarTelefonoWhatsApp } from '../common/validators/phone.js';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService, type OutboxType } from '../outbox/outbox.service.js';
 import { Tenant } from '../tenants/tenant.entity.js';
@@ -274,7 +275,10 @@ export class BookingsService {
         tenantId,
         async (manager) => {
           const loaded = await this.load(manager, tenantId, input.serviceId, input.resourceId);
-          const customerId = input.customerId ?? (await this.upsertCustomer(manager, tenantId, input.customer!));
+          const customerId =
+            input.customerId !== undefined
+              ? await this.verificarClienteAlcanzable(manager, tenantId, input.customerId)
+              : await this.upsertCustomer(manager, tenantId, input.customer!);
           const booking = await this.reserve(manager, loaded, {
             tenantId,
             resourceId: input.resourceId,
@@ -672,7 +676,10 @@ export class BookingsService {
     return tenant.id;
   }
 
-  /** Public bookings reuse a customer already known by email; they never overwrite its details. */
+  /**
+   * Bookings reuse a customer already known by email. Their name and email are kept,
+   * but the WhatsApp number given with this booking is the one reminders go to.
+   */
   private async upsertCustomer(
     manager: EntityManager,
     tenantId: string,
@@ -680,7 +687,12 @@ export class BookingsService {
   ): Promise<string> {
     if (details.email) {
       const existing = await manager.findOne(Customer, { where: { tenantId, email: details.email } });
-      if (existing) return existing.id;
+      if (existing) {
+        if (existing.phone !== details.phone) {
+          await manager.update(Customer, { id: existing.id, tenantId }, { phone: details.phone });
+        }
+        return existing.id;
+      }
     }
     const id = randomUUID();
     await manager.insert(Customer, {
@@ -688,11 +700,24 @@ export class BookingsService {
       tenantId,
       name: details.name,
       email: details.email ?? null,
-      phone: details.phone ?? null,
+      phone: details.phone,
       notes: null,
       userId: null,
     });
     return id;
+  }
+
+  /** El personal solo puede reservar a un cliente existente si su número de WhatsApp es utilizable. */
+  private async verificarClienteAlcanzable(manager: EntityManager, tenantId: string, customerId: string): Promise<string> {
+    const customer = await manager.findOneByOrFail(Customer, { id: customerId, tenantId });
+    if (!customer.phone || !normalizarTelefonoWhatsApp(customer.phone)) {
+      throw new DomainError(
+        'CUSTOMER_WITHOUT_WHATSAPP',
+        'El cliente necesita un número de WhatsApp con código de país antes de poder ser reservado',
+        422,
+      );
+    }
+    return customer.id;
   }
 
   private async findForClient(

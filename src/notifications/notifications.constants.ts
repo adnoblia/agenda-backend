@@ -3,6 +3,20 @@ import type { JobsOptions } from 'bullmq';
 export const NOTIFICATIONS_QUEUE = 'notifications';
 export const SEND_EMAIL_JOB = 'send-email';
 export const SEND_REMINDER_JOB = 'send-reminder';
+export const SEND_WHATSAPP_REMINDER_JOB = 'send-whatsapp-reminder';
+
+/**
+ * Names of the WhatsApp message templates, as approved in Meta's dashboard. Each
+ * body takes five variables, in this order: customer name, business name,
+ * service, resource (who), and the date and time.
+ */
+export const WHATSAPP_TEMPLATES = {
+  confirmed: 'booking_confirmed',
+  requested: 'booking_requested',
+  cancelled: 'booking_cancelled',
+  rescheduled: 'booking_rescheduled',
+  reminder: 'booking_reminder',
+} as const;
 
 /** How long before an appointment each reminder goes out, in minutes. */
 export const REMINDER_OFFSETS_MINUTES = [24 * 60, 60] as const;
@@ -21,6 +35,14 @@ export const EMAIL_JOB_OPTIONS: JobsOptions = {
  */
 export function reminderJobId(bookingId: string, offsetMinutes: number): string {
   return `reminder:${bookingId}:${offsetMinutes}`;
+}
+
+/**
+ * The WhatsApp reminder of a booking has one job of its own, cancelled with the email ones.
+ * BullMQ rejects a custom id with a colon unless it has exactly three parts, hence the hyphen.
+ */
+export function whatsappReminderJobId(bookingId: string): string {
+  return `whatsapp-reminder-${bookingId}`;
 }
 
 /** Postgres advisory-lock keys: one instance at a time runs each periodic job. */

@@ -6,8 +6,15 @@ import { DatabaseContext } from '../src/database/database-context.js';
 import { HoldSweeper } from '../src/notifications/hold-sweeper.service.js';
 import { OutboxRelay } from '../src/notifications/outbox-relay.service.js';
 import { NotificationSender } from '../src/notifications/notification-sender.service.js';
-import { reminderJobId, REMINDER_OFFSETS_MINUTES, NOTIFICATIONS_QUEUE } from '../src/notifications/notifications.constants.js';
+import {
+  reminderJobId,
+  REMINDER_OFFSETS_MINUTES,
+  NOTIFICATIONS_QUEUE,
+  SEND_WHATSAPP_REMINDER_JOB,
+  whatsappReminderJobId,
+} from '../src/notifications/notifications.constants.js';
 import { memoryMailbox } from '../src/notifications/mail-transport.js';
+import { memoriaWhatsApp } from '../src/notifications/whatsapp-transport.js';
 import { createTestApp, bearer, signUp, uniqueSuffix, type Session } from './support/create-app.js';
 
 const START = '2027-01-04T09:00:00-03:00';
@@ -86,7 +93,7 @@ describe('Notifications (e2e)', () => {
   ) =>
     api()
       .post(`/api/v1/public/${s.slug}/bookings`)
-      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt, customer: { name: 'María Pérez', email } })
+      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt, customer: { phone: '+5491155550100', name: 'María Pérez', email } })
       .expect(201);
 
   const mailsTo = (email: string) => memoryMailbox.mails.filter((m) => m.to.some((a) => a.address === email));
@@ -194,23 +201,96 @@ describe('Notifications (e2e)', () => {
     });
   });
 
-  it('does not send anything to a customer without an email address', async () => {
-    const owner = await signUp(app, 'noemail-owner');
+  /** A WhatsApp number no other test uses, so its messages can be found in the shared memory transport. */
+  const freshPhone = () => `+5411${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
+
+  it('refuses a booking without a WhatsApp number', async () => {
+    const owner = await signUp(app, 'nophone-owner');
     const s = await setUp(owner);
+    await api()
+      .post(`/api/v1/public/${s.slug}/bookings`)
+      .send({
+        serviceId: s.serviceId,
+        resourceId: s.resourceId,
+        startsAt: START,
+        customer: { name: 'Sin teléfono', email: `nophone-${uniqueSuffix()}@example.test` },
+      })
+      .expect(400);
+  });
+
+  it('sends the booking details on WhatsApp when it is confirmed', async () => {
+    const owner = await signUp(app, 'wa-owner');
+    const s = await setUp(owner);
+    const phone = freshPhone();
     const hold = await api()
       .post(`/api/v1/public/${s.slug}/bookings`)
-      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:30:00-03:00', customer: { name: 'Sin correo' } })
+      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: START, customer: { name: 'Lucía', phone } })
       .expect(201);
     await api()
       .post(`/api/v1/public/${s.slug}/bookings/${hold.body.booking.id}/confirm`)
       .set('X-Booking-Token', hold.body.manageToken)
       .expect(200);
 
+    const mensaje = await eventually(() => memoriaWhatsApp.enviados.find((m: any) => m.para === phone));
+    expect(mensaje.plantilla).toBe('booking_confirmed');
+    expect(mensaje.parametros).toEqual([
+      'Lucía',
+      s.name,
+      'Consulta',
+      'Dra. Ana',
+      expect.stringContaining('09:00'),
+    ]);
+  });
+
+  it('schedules the WhatsApp reminder one hour before the cancellation window closes', async () => {
+    const owner = await signUp(app, 'wa-remind-owner');
+    const s = await setUp(owner);
+    await api()
+      .patch(`/api/v1/tenants/${s.tenantId}/settings`)
+      .set(bearer(owner))
+      .send({ cancelFreeUntilHours: 48 })
+      .expect(200);
+    const hold = await book(s, `wa-${uniqueSuffix()}@example.test`, '2027-01-04T15:00:00-03:00');
+    await api()
+      .post(`/api/v1/public/${s.slug}/bookings/${hold.body.booking.id}/confirm`)
+      .set('X-Booking-Token', hold.body.manageToken)
+      .expect(200);
+
+    const queue = app.get<Queue>(getQueueToken(NOTIFICATIONS_QUEUE));
+    const job = await eventually(() => queue.getJob(whatsappReminderJobId(hold.body.booking.id)));
+    expect(job.name).toBe(SEND_WHATSAPP_REMINDER_JOB);
+    // 48 hours of cancellation plus one: the reminder is due 49 hours before 15:00 Buenos Aires (18:00 UTC).
+    // The job's timestamp is set when it is queued, a few milliseconds after the delay was computed.
+    const dueAt = Date.parse('2027-01-04T18:00:00Z') - 49 * 60 * 60_000;
+    expect(Math.abs(job.timestamp + job.delay - dueAt)).toBeLessThan(1_000);
+
+    await api()
+      .post(`/api/v1/public/${s.slug}/bookings/${hold.body.booking.id}/cancel`)
+      .set('X-Booking-Token', hold.body.manageToken)
+      .send({})
+      .expect(200);
+    await eventually(async () => !(await queue.getJob(whatsappReminderJobId(hold.body.booking.id))));
+  });
+
+  it('reaches a customer without an email address on WhatsApp only', async () => {
+    const owner = await signUp(app, 'noemail-owner');
+    const s = await setUp(owner);
+    const phone = freshPhone();
+    const hold = await api()
+      .post(`/api/v1/public/${s.slug}/bookings`)
+      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:30:00-03:00', customer: { phone, name: 'Sin correo' } })
+      .expect(201);
+    await api()
+      .post(`/api/v1/public/${s.slug}/bookings/${hold.body.booking.id}/confirm`)
+      .set('X-Booking-Token', hold.body.manageToken)
+      .expect(200);
+
+    await eventually(() => memoriaWhatsApp.enviados.find((m: any) => m.para === phone));
     const row = await eventually(async () => {
       const rows = await app.get(DatabaseContext).withTenant(s.tenantId, (em) =>
         em.query(`SELECT status FROM outbox_messages WHERE booking_id = $1`, [hold.body.booking.id]),
       );
-      return rows.find((r: { status: string }) => r.status === 'skipped');
+      return rows.find((r: { status: string }) => r.status === 'sent');
     });
     expect(row).toBeDefined();
   });

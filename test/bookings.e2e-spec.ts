@@ -75,7 +75,7 @@ describe('Bookings (e2e)', () => {
     serviceId,
     resourceId,
     startsAt,
-    customer: { name: 'Cliente', email: email ?? `c-${uniqueSuffix()}@example.test` },
+    customer: { phone: '+5491155550100', name: 'Cliente', email: email ?? `c-${uniqueSuffix()}@example.test` },
   });
 
   const publicPath = (slug: string) => `/api/v1/public/${slug}/bookings`;
@@ -300,7 +300,7 @@ describe('Bookings (e2e)', () => {
           serviceId: s.serviceId,
           resourceId: s.resourceId,
           startsAt: START,
-          customer: { name: 'Walk-in' },
+          customer: { phone: '+5491155550100', name: 'Walk-in' },
         })
         .expect(201);
       expect(created.body.status).toBe('confirmed');
@@ -324,7 +324,7 @@ describe('Bookings (e2e)', () => {
       const created = await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
         .set(bearer(owner))
-        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: START, customer: { name: 'X' } })
+        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: START, customer: { phone: '+5491155550100', name: 'X' } })
         .expect(201);
       await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings/${created.body.id}/cancel`)
@@ -365,14 +365,14 @@ describe('Bookings (e2e)', () => {
       const ownBooking = await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
         .set(bearer(pro))
-        .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: START, customer: { name: 'Mía' } })
+        .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: START, customer: { phone: '+5491155550100', name: 'Mía' } })
         .expect(201);
 
       // Someone else's agenda: refused.
       await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
         .set(bearer(pro))
-        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:00:00-03:00', customer: { name: 'Ajena' } })
+        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:00:00-03:00', customer: { phone: '+5491155550100', name: 'Ajena' } })
         .expect(403);
 
       // Reads: only the own agenda shows up.

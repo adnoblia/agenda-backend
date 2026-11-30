@@ -1,31 +1,46 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseContext } from '../database/database-context.js';
 import { Booking } from '../bookings/booking.entity.js';
 import { Customer } from '../customers/customer.entity.js';
 import { BookableService } from '../services/bookable-service.entity.js';
 import { Resource } from '../resources/resource.entity.js';
 import { Tenant } from '../tenants/tenant.entity.js';
-import { bookingMessages, formatMoney, type BookingFacts } from './messages.js';
+import { bookingMessages, formatMoney, whatsappParams, type BookingFacts, type RenderedMessage } from './messages.js';
 import { zoneOf } from '../locations/zone.js';
 import { buildInvite } from './calendar.js';
 import { Mailer } from '@nestjs/mail';
+import { WHATSAPP_TEMPLATES } from './notifications.constants.js';
+import { TRANSPORTE_WHATSAPP, type TransporteWhatsApp } from './whatsapp-transport.js';
+import { normalizarTelefonoWhatsApp } from '../common/validators/phone.js';
 
 interface Loaded {
   facts: BookingFacts;
   email: string | null;
+  phone: string | null;
   status: string;
   startsAt: Date;
 }
 
+type Attachment = { filename: string; content: string; contentType: string };
+
+interface OutboxContent {
+  message: RenderedMessage;
+  attachments: Attachment[];
+  template: string;
+}
+
 /**
- * Sends the customer's messages. Every send is recorded under a dedupe key, so a
- * retried job never delivers the same message twice, and a failed one is retried.
+ * Sends the customer's messages, by email and by WhatsApp. Every send is recorded
+ * under a dedupe key, so a retried job never delivers the same message twice, and
+ * a failed one is retried. Each channel has its own key: a retry that finds the
+ * email already sent only sends the WhatsApp message.
  */
 @Injectable()
 export class NotificationSender {
   constructor(
     private readonly db: DatabaseContext,
     private readonly mailer: Mailer,
+    @Inject(TRANSPORTE_WHATSAPP) private readonly whatsapp: TransporteWhatsApp,
   ) {}
 
   /** A message announcing a change in the outbox: confirmation, request, cancellation or reschedule. */
@@ -39,54 +54,50 @@ export class NotificationSender {
     });
     // The relay enqueues before its transaction commits, so the job can run while the
     // row still reads 'pending'. Anything not yet finished is ours to send; the dedupe
-    // key stops a second delivery if the job runs twice.
+    // keys stop a second delivery if the job runs twice.
     if (!row || (row.status !== 'pending' && row.status !== 'queued')) return;
 
     try {
       const loaded = await this.load(tenantId, row.booking_id);
-      if (!loaded.email) {
+      if (!loaded.email && !loaded.phone) {
         await this.setOutbox(tenantId, outboxId, 'skipped', null);
         return;
       }
+      const content = outboxContent(row, loaded.facts);
 
-      const messages = bookingMessages;
-      let message;
-      const attachments: { filename: string; content: string; contentType: string }[] = [];
-
-      if (row.type === 'booking.confirmed') {
-        message = messages.confirmed(loaded.facts);
-        attachments.push(invite(row.booking_id, 'REQUEST', loaded.facts, 'cita.ics'));
-      } else if (row.type === 'booking.requested') {
-        message = messages.requested(loaded.facts);
-      } else if (row.type === 'booking.cancelled') {
-        message = messages.cancelled(loaded.facts);
-        attachments.push(invite(row.booking_id, 'CANCEL', loaded.facts, 'cita-cancelada.ics'));
-      } else if (row.type === 'booking.rescheduled') {
-        message = messages.rescheduled(loaded.facts);
-        // The old appointment is removed from the calendar, the new one added.
-        const previous = row.payload.previousBookingId!;
-        attachments.push(
-          invite(
-            previous,
-            'CANCEL',
-            { ...loaded.facts, startsAt: new Date(row.payload.previousStartsAt!), endsAt: new Date(row.payload.previousEndsAt!) },
-            'cita-anterior.ics',
-          ),
-        );
-        attachments.push(invite(row.booking_id, 'REQUEST', loaded.facts, 'cita.ics'));
-      } else {
-        throw new Error(`Unknown outbox type ${row.type}`);
+      if (loaded.email) {
+        await this.deliver({
+          tenantId,
+          dedupeKey: `outbox:${outboxId}`,
+          channel: 'email',
+          kind: row.type,
+          bookingId: row.booking_id,
+          recipient: loaded.email,
+          transmit: async () => {
+            const result = await this.mailer.send({
+              to: loaded.email!,
+              subject: content.message.subject,
+              text: content.message.text,
+              html: content.message.html,
+              attachments: content.attachments,
+            });
+            return result.providerMessageId ?? result.messageId;
+          },
+        });
       }
 
-      await this.deliver({
-        tenantId,
-        dedupeKey: `outbox:${outboxId}`,
-        kind: row.type,
-        bookingId: row.booking_id,
-        recipient: loaded.email,
-        message,
-        attachments,
-      });
+      if (loaded.phone) {
+        await this.deliver({
+          tenantId,
+          dedupeKey: `whatsapp:outbox:${outboxId}`,
+          channel: 'whatsapp',
+          kind: row.type,
+          bookingId: row.booking_id,
+          recipient: loaded.phone,
+          transmit: () =>
+            this.enviarWhatsApp(loaded.phone!, content.template, loaded.facts, content.message.text),
+        });
+      }
       await this.setOutbox(tenantId, outboxId, 'sent', null);
     } catch (error) {
       if (finalAttempt) await this.setOutbox(tenantId, outboxId, 'failed', (error as Error).message);
@@ -94,7 +105,7 @@ export class NotificationSender {
     }
   }
 
-  /** A reminder, sent only if the booking still stands at the time it was scheduled for. */
+  /** A reminder by email, sent only if the booking still stands at the time it was scheduled for. */
   async sendReminder(data: {
     tenantId: string;
     bookingId: string;
@@ -102,59 +113,107 @@ export class NotificationSender {
     startsAt: string;
   }): Promise<'sent' | 'skipped'> {
     const loaded = await this.load(data.tenantId, data.bookingId);
-    const stillValid =
-      (loaded.status === 'confirmed' || loaded.status === 'pending') &&
-      loaded.startsAt.getTime() === new Date(data.startsAt).getTime();
-    if (!stillValid || !loaded.email) return 'skipped';
+    if (!this.stillValid(loaded, data.startsAt) || !loaded.email) return 'skipped';
 
+    const message = bookingMessages.reminder(loaded.facts, data.offsetMinutes / 60);
     await this.deliver({
       tenantId: data.tenantId,
       dedupeKey: `reminder:${data.bookingId}:${data.offsetMinutes}`,
+      channel: 'email',
       kind: 'reminder',
       bookingId: data.bookingId,
       recipient: loaded.email,
-      message: bookingMessages.reminder(loaded.facts, data.offsetMinutes / 60),
-      attachments: [],
+      transmit: async () => {
+        const result = await this.mailer.send({
+          to: loaded.email!,
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+          attachments: [],
+        });
+        return result.providerMessageId ?? result.messageId;
+      },
     });
     return 'sent';
   }
 
+  /** The WhatsApp reminder, sent only if the booking still stands at the time it was scheduled for. */
+  async sendWhatsAppReminder(data: {
+    tenantId: string;
+    bookingId: string;
+    startsAt: string;
+  }): Promise<'sent' | 'skipped'> {
+    const loaded = await this.load(data.tenantId, data.bookingId);
+    if (!this.stillValid(loaded, data.startsAt) || !loaded.phone) return 'skipped';
+
+    await this.deliver({
+      tenantId: data.tenantId,
+      dedupeKey: `whatsapp:reminder:${data.bookingId}`,
+      channel: 'whatsapp',
+      kind: 'reminder',
+      bookingId: data.bookingId,
+      recipient: loaded.phone,
+      transmit: () =>
+        this.enviarWhatsApp(
+          loaded.phone!,
+          WHATSAPP_TEMPLATES.reminder,
+          loaded.facts,
+          bookingMessages.reminder(loaded.facts, 0).text,
+        ),
+    });
+    return 'sent';
+  }
+
+  private stillValid(loaded: Loaded, scheduledStartsAt: string): boolean {
+    return (
+      (loaded.status === 'confirmed' || loaded.status === 'pending') &&
+      loaded.startsAt.getTime() === new Date(scheduledStartsAt).getTime()
+    );
+  }
+
+  private async enviarWhatsApp(para: string, plantilla: string, hechos: BookingFacts, texto: string): Promise<string> {
+    const resultado = await this.whatsapp.enviar({
+      para,
+      plantilla,
+      parametros: whatsappParams(hechos),
+      texto,
+    });
+    return resultado.id;
+  }
+
+  /**
+   * Claims the message, then transmits it. If it was already sent, another attempt
+   * got there first and nothing is sent again.
+   */
   private async deliver(p: {
     tenantId: string;
     dedupeKey: string;
+    channel: 'email' | 'whatsapp';
     kind: string;
     bookingId: string;
     recipient: string;
-    message: { subject: string; text: string; html: string };
-    attachments: { filename: string; content: string; contentType: string }[];
+    transmit: () => Promise<string | undefined>;
   }): Promise<void> {
-    // Claim the message. If it was already sent, another attempt got there first.
     const claimed = await this.db.withTenant(p.tenantId, (em) =>
       em.query(
-        `INSERT INTO notifications (id, tenant_id, booking_id, kind, dedupe_key, recipient, status)
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 'sending')
+        `INSERT INTO notifications (id, tenant_id, booking_id, kind, dedupe_key, channel, recipient, status)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, 'sending')
          ON CONFLICT (tenant_id, dedupe_key)
            DO UPDATE SET status = 'sending', attempts = notifications.attempts + 1, last_error = NULL
            WHERE notifications.status <> 'sent'
          RETURNING id`,
-        [p.tenantId, p.bookingId, p.kind, p.dedupeKey, p.recipient],
+        [p.tenantId, p.bookingId, p.kind, p.dedupeKey, p.channel, p.recipient],
       ),
     );
     if (claimed.length === 0) return;
 
     try {
-      const result = await this.mailer.send({
-        to: p.recipient,
-        subject: p.message.subject,
-        text: p.message.text,
-        html: p.message.html,
-        attachments: p.attachments,
-      });
+      const providerId = await p.transmit();
       await this.db.withTenant(p.tenantId, (em) =>
         em.query(
           `UPDATE notifications SET status = 'sent', provider_message_id = $2, sent_at = now()
             WHERE tenant_id = $1 AND dedupe_key = $3`,
-          [p.tenantId, result.providerMessageId ?? result.messageId, p.dedupeKey],
+          [p.tenantId, providerId ?? null, p.dedupeKey],
         ),
       );
     } catch (error) {
@@ -193,6 +252,8 @@ export class NotificationSender {
         status: booking.status,
         startsAt: booking.startsAt,
         email: customer.email,
+        // Los números guardados antes de la validación pueden tener espacios; solo se envía un número E.164 válido.
+        phone: customer.phone ? normalizarTelefonoWhatsApp(customer.phone) : null,
         facts: {
           businessName: tenant.name,
           customerName: customer.name,
@@ -209,12 +270,53 @@ export class NotificationSender {
   }
 }
 
-function invite(
-  bookingId: string,
-  method: 'REQUEST' | 'CANCEL',
+/** What an outbox message says, by email and on WhatsApp. */
+function outboxContent(
+  row: { id: string; type: string; booking_id: string; payload: Record<string, string> },
   facts: BookingFacts,
-  filename: string,
-): { filename: string; content: string; contentType: string } {
+): OutboxContent {
+  switch (row.type) {
+    case 'booking.confirmed':
+      return {
+        message: bookingMessages.confirmed(facts),
+        attachments: [invite(row.booking_id, 'REQUEST', facts, 'cita.ics')],
+        template: WHATSAPP_TEMPLATES.confirmed,
+      };
+    case 'booking.requested':
+      return {
+        message: bookingMessages.requested(facts),
+        attachments: [],
+        template: WHATSAPP_TEMPLATES.requested,
+      };
+    case 'booking.cancelled':
+      return {
+        message: bookingMessages.cancelled(facts),
+        attachments: [invite(row.booking_id, 'CANCEL', facts, 'cita-cancelada.ics')],
+        template: WHATSAPP_TEMPLATES.cancelled,
+      };
+    case 'booking.rescheduled': {
+      // The old appointment is removed from the calendar, the new one added.
+      const previous = row.payload.previousBookingId!;
+      return {
+        message: bookingMessages.rescheduled(facts),
+        attachments: [
+          invite(
+            previous,
+            'CANCEL',
+            { ...facts, startsAt: new Date(row.payload.previousStartsAt!), endsAt: new Date(row.payload.previousEndsAt!) },
+            'cita-anterior.ics',
+          ),
+          invite(row.booking_id, 'REQUEST', facts, 'cita.ics'),
+        ],
+        template: WHATSAPP_TEMPLATES.rescheduled,
+      };
+    }
+    default:
+      throw new Error(`Unknown outbox type ${row.type}`);
+  }
+}
+
+function invite(bookingId: string, method: 'REQUEST' | 'CANCEL', facts: BookingFacts, filename: string): Attachment {
   const content = buildInvite({
     uid: bookingId,
     method,
@@ -226,4 +328,3 @@ function invite(
   // The method lives inside the file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
   return { filename, content, contentType: 'text/calendar' };
 }
-

@@ -67,7 +67,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     api()
       .post(`/api/v1/tenants/${s.tenantId}/bookings`)
       .set(bearer(owner))
-      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt, customer: { name: 'Cliente' } })
+      .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt, customer: { phone: '+5491155550100', name: 'Cliente' } })
       .expect(201);
 
   it('reports occupancy and cancellations for the window', async () => {
@@ -156,7 +156,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     await api()
       .post(`/api/v1/tenants/${s.tenantId}/bookings`)
       .set(bearer(pro))
-      .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: '2027-01-04T10:00:00-03:00', customer: { name: 'Mía' } })
+      .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: '2027-01-04T10:00:00-03:00', customer: { phone: '+5491155550100', name: 'Mía' } })
       .expect(201);
 
     const all = await api().get(`/api/v1/tenants/${s.tenantId}/calendar?${RANGE}`).set(bearer(owner)).expect(200);

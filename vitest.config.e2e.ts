@@ -21,6 +21,7 @@ export default defineConfig({
       CORS_ORIGINS: 'http://localhost:5173',
       // Mail is captured in memory so tests can read what was sent.
       MAIL_TRANSPORT: 'memory',
+      WHATSAPP_PROVIDER: 'memory',
       // Each suite makes hundreds of requests from one address; the limits are tested on their own.
       RATE_LIMIT_PER_MINUTE: '1000000',
       AUTH_RATE_LIMIT_PER_MINUTE: '1000000',

@@ -69,7 +69,12 @@ export class OutboxRelay {
           await this.reminders.cancel(row.payload.previousBookingId);
         }
         if (row.type === 'booking.confirmed' || row.type === 'booking.rescheduled') {
-          await this.reminders.schedule(row.tenant_id, row.booking_id, new Date(row.payload.startsAt!));
+          await this.reminders.schedule(
+            row.tenant_id,
+            row.booking_id,
+            new Date(row.payload.startsAt!),
+            await this.reminders.cancelFreeUntilHours(row.tenant_id),
+          );
         }
 
         await this.queue.add(
