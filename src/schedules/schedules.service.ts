@@ -102,7 +102,7 @@ export class SchedulesService {
 
   async listExceptions(tenantId: string, resourceId?: string): Promise<ExceptionView[]> {
     return this.db.withTenant(tenantId, async (manager) => {
-      // A resource's list includes the business-wide exceptions that apply to it.
+      // Un resource's list includes the business-wide exceptions that apply to it.
       const where = resourceId
         ? [
             { tenantId, resourceId },

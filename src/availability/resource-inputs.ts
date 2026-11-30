@@ -54,7 +54,7 @@ export async function loadResourceInputs(
   });
   const span = (start: Date, end: Date): Interval => ({ start: start.getTime(), end: end.getTime() });
 
-  // A hold past its timer no longer counts, even before the sweeper marks it expired.
+  // Un hold past its timer no longer counts, even before the sweeper marks it expired.
   const busyRows: { s: Date; e: Date }[] = await manager.query(
     `SELECT lower(blocked_period) AS s, upper(blocked_period) AS e
        FROM bookings

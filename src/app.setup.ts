@@ -26,7 +26,7 @@ export function configureApp(
   app.use(helmet());
   const corsOrigins = config.get('CORS_ORIGINS', { infer: true });
   app.enableCors({
-    // An empty list means "no browser origin allowed", never "any origin".
+    // Un empty list means "no browser origin allowed", never "any origin".
     origin: corsOrigins.length > 0 ? corsOrigins : false,
     credentials: true,
   });

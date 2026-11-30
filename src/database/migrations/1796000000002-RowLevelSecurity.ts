@@ -37,7 +37,7 @@ export class RowLevelSecurity1796000000002 implements MigrationInterface {
       `);
     }
 
-    // A user always sees their own memberships across tenants (the sign-in
+    // Un user always sees their own memberships across tenants (the sign-in
     // page lists them before any tenant is chosen). Writes stay tenant-scoped.
     await queryRunner.query(`
       CREATE POLICY own_memberships_read ON memberships

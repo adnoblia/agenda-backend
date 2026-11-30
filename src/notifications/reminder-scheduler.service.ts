@@ -105,7 +105,7 @@ export class ReminderScheduler {
     let total = 0;
     for (const { tenant_id: tenantId } of tenants) {
       const cancelHours = await this.cancelFreeUntilHours(tenantId);
-      // A WhatsApp reminder can be due up to (cancellation hours + 1) before the start, so look that far ahead.
+      // Un WhatsApp reminder can be due up to (cancellation hours + 1) before the start, so look that far ahead.
       const lookAheadHours = Math.max(25, cancelHours + 1);
       const upcoming = (await this.db.system((em) =>
         em.query(

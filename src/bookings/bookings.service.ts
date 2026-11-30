@@ -592,7 +592,7 @@ export class BookingsService {
     await manager.update(Booking, { id: booking.id, tenantId: booking.tenantId }, { status: to, ...patch });
     await this.event(manager, booking.tenantId, booking.id, actorId, action, from, to, {});
 
-    // A move cancels the old booking, but the customer hears about it as a reschedule, not a cancellation.
+    // Un move cancels the old booking, but the customer hears about it as a reschedule, not a cancellation.
     const announce: OutboxType | null =
       to === 'confirmed' ? 'booking.confirmed'
       : to === 'pending' ? 'booking.requested'
@@ -732,7 +732,7 @@ export class BookingsService {
       .where('b.id = :id AND b.tenantId = :tenantId', { id: bookingId, tenantId })
       .setLock('pessimistic_write')
       .getOne();
-    // A wrong token and a missing booking look the same from outside.
+    // Un wrong token and a missing booking look the same from outside.
     if (!booking || !tokenMatches(booking.manageTokenHash, token)) {
       throw new NotFoundException('Booking not found');
     }

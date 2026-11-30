@@ -52,7 +52,7 @@ export class NotificationSender {
       )) as { id: string; type: string; booking_id: string; payload: Record<string, string>; status: string }[];
       return found;
     });
-    // The relay enqueues before its transaction commits, so the job can run while the
+    // El relay enqueues before its transaction commits, so the job can run while the
     // row still reads 'pending'. Anything not yet finished is ours to send; the dedupe
     // keys stop a second delivery if the job runs twice.
     if (!row || (row.status !== 'pending' && row.status !== 'queued')) return;
@@ -295,7 +295,7 @@ function outboxContent(
         template: WHATSAPP_TEMPLATES.cancelled,
       };
     case 'booking.rescheduled': {
-      // The old appointment is removed from the calendar, the new one added.
+      // El old appointment is removed from the calendar, the new one added.
       const previous = row.payload.previousBookingId!;
       return {
         message: bookingMessages.rescheduled(facts),
@@ -325,6 +325,6 @@ function invite(bookingId: string, method: 'REQUEST' | 'CANCEL', facts: BookingF
     summary: `${facts.serviceName} en ${facts.businessName}`,
     description: `Con ${facts.resourceName}. Precio: ${formatMoney(facts.priceCents, facts.currency)}.`,
   });
-  // The method lives inside the file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
+  // El method lives inside the file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
   return { filename, content, contentType: 'text/calendar' };
 }

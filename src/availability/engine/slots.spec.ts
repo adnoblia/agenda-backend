@@ -60,7 +60,7 @@ describe('findSlots', () => {
   });
 
   it('keeps the busy periods (buffers included) free for others', () => {
-    // An existing booking 09:00-09:45 already includes its 15-minute buffer.
+    // Un existing booking 09:00-09:45 already includes its 15-minute buffer.
     const busy = [{ start: ms('2027-01-04T09:00:00-03:00'), end: ms('2027-01-04T09:45:00-03:00') }];
     const slots = findSlots(request({ busy, opening: openingFor(9, 11) }));
     expect(localTimes(slots)[0]).toBe('09:45');
@@ -106,7 +106,7 @@ describe('findSlots', () => {
   });
 
   it('uses the grid of the local clock, not of UTC', () => {
-    // A block 09:10-10:00 local: the first grid start is 09:15 local, not 09:10 or 09:00.
+    // Un block 09:10-10:00 local: the first grid start is 09:15 local, not 09:10 or 09:00.
     const from = startOfLocalDay('2027-01-04', ZONE);
     const opening = expandWorkingHours(
       [{ weekday: 1, startMinute: 9 * 60 + 10, endMinute: 10 * 60 }],

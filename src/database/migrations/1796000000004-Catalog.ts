@@ -51,7 +51,7 @@ export class Catalog1796000000004 implements MigrationInterface {
       `CREATE INDEX services_tenant_id_idx ON services (tenant_id)`,
     );
 
-    // A resource offers a service, optionally with its own duration or price.
+    // Un resource offers a service, optionally with its own duration or price.
     await queryRunner.query(`
       CREATE TABLE resource_services (
         tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -66,7 +66,7 @@ export class Catalog1796000000004 implements MigrationInterface {
 
     // Minutes since local midnight. The resource's time zone (or the tenant's)
     // gives them meaning, so a 9:00 start stays 9:00 across DST changes.
-    // The exclusion constraint makes overlapping hours on one day impossible.
+    // El exclusion constraint makes overlapping hours on one day impossible.
     await queryRunner.query(`
       CREATE TABLE working_hours (
         id uuid PRIMARY KEY,

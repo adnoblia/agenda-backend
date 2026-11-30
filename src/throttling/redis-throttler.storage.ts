@@ -72,7 +72,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
         limit,
         blockDuration,
       )) as [number, number, number, number];
-      // The throttler's contract is in seconds (it sets Retry-After from these).
+      // El throttler's contract is in seconds (it sets Retry-After from these).
       return {
         totalHits,
         timeToExpire: toSeconds(expiresIn),
