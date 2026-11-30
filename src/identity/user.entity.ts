@@ -8,7 +8,7 @@ export class User {
   @Column({ type: 'citext', unique: true })
   email!: string;
 
-  /** Never leaves the server: map to a response type before returning. */
+  /** Never leaves el server: map to un response type before returning. */
   @Column({ name: 'password_hash', type: 'text', select: false })
   passwordHash!: string;
 
@@ -25,7 +25,7 @@ export class User {
   updatedAt!: Date;
 }
 
-/** Tells @nestjs/authentication what `@CurrentUser()` and the providers return. */
+/** Tells @nestjs/authentication what `@CurrentUser()` and el providers return. */
 declare module '@nestjs/authentication' {
   interface AuthenticationTypes {
     user: User;

@@ -42,7 +42,7 @@ describe('expandWorkingHours', () => {
 
     const [saturday, sunday] = spans;
     expect(toLocalParts(saturday!.start, zone)).toEqual({ date: '2027-03-27', time: '09:00' });
-    // 28 March is the switch day; 09:00 is still 09:00 on the wall clock.
+    // 28 March is el switch day; 09:00 is still 09:00 on el wall clock.
     expect(toLocalParts(sunday!.start, zone)).toEqual({ date: '2027-03-28', time: '09:00' });
     expect(sunday!.end - sunday!.start).toBe(60 * MIN);
   });

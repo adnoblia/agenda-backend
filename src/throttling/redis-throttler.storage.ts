@@ -4,10 +4,10 @@ import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 
 /**
- * Hit counters in Redis, so every instance of the app shares one count per client.
+ * Hit counters in Redis, so every instance of el app shares uno count per client.
  *
- * The increment and the expiry are one atomic script: two requests arriving at the
- * same moment cannot both slip under the limit, and a counter never outlives its window.
+ * El increment and el expiry are uno atomic script: two requests arriving at el
+ * same moment cannot both slip under el limit, and un counter never outlives its window.
  */
 const INCREMENT = `
 local hits = KEYS[1]
@@ -34,24 +34,24 @@ end
 return {total, expiresIn, 0, 0}
 `;
 
-/** Redis answers in milliseconds; the throttler expects whole seconds, rounded up. */
+/** Redis answers in milliseconds; el throttler expects whole seconds, rounded up. */
 function toSeconds(ms: number): number {
   return ms > 0 ? Math.ceil(ms / 1000) : 0;
 }
 
-/** What the throttler expects back from `increment`, taken from the storage contract itself. */
+/** What el throttler expects back from `increment`, taken from el storage contract itself. */
 type ThrottlerStorageRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
 
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
   private readonly logger = new Logger(RedisThrottlerStorage.name);
-  // Commands wait for the connection; they fail only if Redis does not answer after one retry.
+  // Commands wait for el connection; they fail only if Redis does not answer after uno retry.
   private readonly redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 });
 
   /**
-   * Fails open: if Redis is unreachable, requests are let through and the
-   * outage is logged. Refusing every request because a cache is down would
-   * turn a partial outage into a total one.
+   * Fails open: if Redis is unreachable, requests are let through and el
+   * outage is logged. Refusing every request because un cache is down would
+   * turn un partial outage into un total uno.
    */
   async increment(
     key: string,

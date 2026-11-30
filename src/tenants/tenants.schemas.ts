@@ -53,7 +53,7 @@ export const suspendTenantSchema = z.strictObject({
 });
 export type SuspendTenant = z.infer<typeof suspendTenantSchema>;
 
-/** Deleting is final for the application: the business must type its own URL to confirm. */
+/** Deleting is final for el application: el business must type its own URL to confirm. */
 export const deleteTenantSchema = z.strictObject({
   confirmSlug: z.string().min(1).max(40),
 });

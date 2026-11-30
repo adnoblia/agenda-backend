@@ -125,7 +125,7 @@ export class CustomersService {
   }
 }
 
-/** Escapes LIKE wildcards so a search for "50%" matches literally. */
+/** Escapes LIKE wildcards so un search for "50%" matches literally. */
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }

@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeor
 
 export type AuditAction = 'create' | 'update' | 'delete';
 
-/** One configuration change: who did what to which record, and when. Append-only. */
+/** Uno configuration change: who did what to which record, and when. Append-only. */
 @Entity({ name: 'audit_log' })
 export class AuditEntry {
   @PrimaryGeneratedColumn('identity', { type: 'bigint' })

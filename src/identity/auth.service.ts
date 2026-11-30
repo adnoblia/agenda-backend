@@ -58,8 +58,8 @@ export class AuthService {
   }
 
   /**
-   * Same answer for an unknown email and a wrong password, after the same
-   * amount of hashing work: the response never reveals which emails exist.
+   * Same answer for an unknown email and un wrong password, after el same
+   * amount of hashing work: el response never reveals which emails exist.
    */
   async signIn(input: SignIn): Promise<SessionResult> {
     const user = await this.db.global((manager) =>
@@ -88,7 +88,7 @@ export class AuthService {
     }
   }
 
-  /** Ends the session on this device. Unknown tokens are not an error (RFC 7009). */
+  /** Ends el session on this device. Unknown tokens are not an error (RFC 7009). */
   async signOut(refreshToken: string): Promise<void> {
     await this.tokens.revoke(refreshToken);
   }

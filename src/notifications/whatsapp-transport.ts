@@ -1,7 +1,7 @@
 import type { Env } from '../config/env.schema.js';
 
 /**
- * Un mensaje de WhatsApp a un cliente. Los negocios solo pueden escribir primero
+ * Un mensaje de WhatsApp un un cliente. Los negocios solo pueden escribir primero
  * con una plantilla aprobada por Meta, así que cada mensaje nombra una; `params`
  * rellena sus variables en orden.
  */

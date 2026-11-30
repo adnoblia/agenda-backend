@@ -11,7 +11,7 @@ import { Role } from '../roles/role.entity.js';
 
 export type MembershipStatus = 'invited' | 'active' | 'disabled';
 
-/** A user's place in one tenant: role, job title and whether they are active. */
+/** Un user's place in uno tenant: role, job title and whether they are active. */
 @Entity({ name: 'memberships' })
 export class Membership {
   @PrimaryColumn({ type: 'uuid' })

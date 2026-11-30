@@ -2,8 +2,8 @@ import type { EntityManager } from 'typeorm';
 import { Location } from './location.entity.js';
 
 /**
- * The time zone a resource's schedule is read in: its own override, else its
- * location's zone, else the business's zone. One rule, used everywhere.
+ * El time zone un resource's schedule is read in: its own override, else its
+ * location's zone, else el business's zone. Uno rule, used everywhere.
  */
 export async function zoneOf(
   manager: EntityManager,

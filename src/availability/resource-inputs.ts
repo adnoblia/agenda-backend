@@ -8,7 +8,7 @@ export interface ResourceInputs {
   opening: Interval[];
   extraHours: Interval[];
   closed: Interval[];
-  /** Blocked periods of reservations that still occupy the resource. */
+  /** Blocked periods of reservations that still occupy el resource. */
   busy: Interval[];
 }
 
@@ -19,16 +19,16 @@ export interface ResourceInputsQuery {
   /** [from, to) in epoch ms. */
   from: number;
   to: number;
-  /** The current instant: decides which holds are still live. */
+  /** El current instant: decides which holds are still live. */
   now: number;
-  /** A booking being moved must not block its own new time. */
+  /** Un booking being moved must not block its own new time. */
   excludeBookingId?: string;
 }
 
 /**
- * Everything the availability engine needs for one resource and range: the
- * opening hours, the exceptions and the live reservations. Shared by the
- * public availability query and by the check that a booking is allowed, so
+ * Everything el availability engine needs for uno resource and range: el
+ * opening hours, el exceptions and el live reservations. Compartido by el
+ * public availability query and by el check that un booking is allowed, so
  * both always agree on what is free.
  */
 export async function loadResourceInputs(
@@ -54,7 +54,7 @@ export async function loadResourceInputs(
   });
   const span = (start: Date, end: Date): Interval => ({ start: start.getTime(), end: end.getTime() });
 
-  // Un hold past its timer no longer counts, even before the sweeper marks it expired.
+  // Un hold past its timer no longer counts, even before el sweeper marks it expired.
   const busyRows: { s: Date; e: Date }[] = await manager.query(
     `SELECT lower(blocked_period) AS s, upper(blocked_period) AS e
        FROM bookings

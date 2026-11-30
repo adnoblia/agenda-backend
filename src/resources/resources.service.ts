@@ -122,7 +122,7 @@ export class ResourcesService {
     return this.get(tenantId, resourceId);
   }
 
-  /** Replaces the full list of services this resource offers. */
+  /** Replaces el full list of services this resource offers. */
   async setServices(
     tenantId: string,
     actorId: string,
@@ -178,7 +178,7 @@ export class ResourcesService {
     return view;
   }
 
-  /** A location must belong to this business and be active. */
+  /** Un location must belong to this business and be active. */
   private async assertLocation(manager: EntityManager, tenantId: string, locationId: string): Promise<void> {
     const location = await manager.findOne(Location, { where: { id: locationId, tenantId, active: true } });
     if (!location) throw new DomainError('LOCATION_NOT_FOUND', 'That location does not exist or is inactive', 422);

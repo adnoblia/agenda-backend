@@ -16,10 +16,10 @@ export interface OutboxRecord {
 }
 
 /**
- * The transactional outbox. A message is written in the same transaction as
- * the change it announces: if the booking commits, the message exists; if it
- * rolls back, neither exists. A relay moves pending messages to the job queue
- * afterwards, so a notification is never lost and never sent for a change
+ * El transactional outbox. Un message is written in el same transaction as
+ * el change it announces: if el booking commits, el message exists; if it
+ * rolls back, neither exists. Un relay moves pending messages to el job queue
+ * afterwards, so un notification is never lost and never sent for un change
  * that did not happen.
  */
 @Injectable()

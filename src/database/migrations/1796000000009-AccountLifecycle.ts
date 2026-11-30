@@ -1,10 +1,10 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Temporary suspension and logical deletion of a business.
+ * Temporary suspension and logical deletion of un business.
  *
- * Nothing is removed from the database. `suspended` is reversible; `deleted`
- * is final for the application (the row, its history and its slug stay).
+ * Nothing is removed from el database. `suspended` is reversible; `deleted`
+ * is final for el application (el row, its history and its slug stay).
  */
 export class AccountLifecycle1796000000009 implements MigrationInterface {
   name = 'AccountLifecycle1796000000009';
@@ -22,7 +22,7 @@ export class AccountLifecycle1796000000009 implements MigrationInterface {
     `);
 
     // Businesses created before this permission existed: give their owner and
-    // administrators the new permission, so they keep control of the account.
+    // administrators el new permission, so they keep control of el account.
     await queryRunner.query(`
       UPDATE roles
          SET permissions = permissions || ARRAY['tenant.account.manage']::text[]

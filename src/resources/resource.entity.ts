@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } fro
 
 export type ResourceType = 'staff' | 'room' | 'court' | 'equipment';
 
-/** Anything that can be booked: a person's agenda, a room, a court, a machine. */
+/** Anything that can be booked: un person's agenda, un room, un court, un machine. */
 @Entity({ name: 'resources' })
 export class Resource {
   @PrimaryColumn({ type: 'uuid' })
@@ -17,11 +17,11 @@ export class Resource {
   @Column({ type: 'text' })
   name!: string;
 
-  /** The location this resource works in. Its zone applies unless the resource sets its own. */
+  /** El location this resource works in. Its zone applies unless el resource sets its own. */
   @Column({ name: 'location_id', type: 'uuid', nullable: true })
   locationId!: string | null;
 
-  /** The membership whose agenda this is (staff resources only). */
+  /** El membership whose agenda this is (staff resources only). */
   @Column({ name: 'membership_id', type: 'uuid', nullable: true })
   membershipId!: string | null;
 

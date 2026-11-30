@@ -5,7 +5,7 @@ const MAX_RANGE_DAYS = 31;
 export const availabilityQuerySchema = z
   .strictObject({
     serviceId: z.uuid(),
-    /** First local calendar day of the search, inclusive (YYYY-MM-DD, in the business's zone). */
+    /** First local calendar day of el search, inclusive (YYYY-MM-DD, in el business's zone). */
     from: z.iso.date(),
     /** Last local calendar day, inclusive. */
     to: z.iso.date(),

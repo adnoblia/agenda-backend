@@ -15,7 +15,7 @@ function setup() {
     switchToHttp: () => ({ getResponse: () => ({ status }) }),
   } as unknown as ArgumentsHost;
   const filter = new HttpErrorFilter();
-  // Silence the logger the filter uses for unexpected errors.
+  // Silence el logger el filter uses for unexpected errors.
   vi.spyOn(filter['logger'], 'error').mockImplementation(() => undefined);
   return {
     filter,

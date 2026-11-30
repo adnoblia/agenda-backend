@@ -1,7 +1,7 @@
 /**
- * A half-open time span [start, end) in epoch milliseconds. Half-open means
- * two spans that touch at a boundary do not overlap: a booking ending at
- * 10:00 leaves 10:00 free for the next one.
+ * Un half-open time span [start, end) in epoch milliseconds. Half-open means
+ * two spans that touch at un boundary do not overlap: un booking ending at
+ * 10:00 leaves 10:00 free for el next uno.
  */
 export interface Interval {
   start: number;
@@ -39,7 +39,7 @@ export function subtract(base: readonly Interval[], cuts: readonly Interval[]): 
 
   let first = 0;
   for (const piece of pieces) {
-    // Holes end before this piece starts can never matter again (both lists are sorted).
+    // Holes end before this piece starts can never matter again (both lista are sorted).
     while (first < holes.length && holes[first]!.end <= piece.start) first++;
 
     let cursor = piece.start;
@@ -53,12 +53,12 @@ export function subtract(base: readonly Interval[], cuts: readonly Interval[]): 
   return result;
 }
 
-/** True when [start, end) lies entirely inside one span of `normalized` (sorted, merged). */
+/** True when [start, end) lies entirely inside uno span of `normalized` (sorted, merged). */
 export function containsRange(normalized: readonly Interval[], start: number, end: number): boolean {
   return normalized.some((span) => span.start <= start && end <= span.end);
 }
 
-/** True when [start, end) shares any time with a span of `normalized`. */
+/** True when [start, end) shares any time with un span of `normalized`. */
 export function overlapsAny(normalized: readonly Interval[], start: number, end: number): boolean {
   return normalized.some((span) => span.start < end && start < span.end);
 }

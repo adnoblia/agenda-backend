@@ -66,8 +66,8 @@ export class TenantsService {
   ) {}
 
   /**
-   * Creates a business and makes `creator` its owner, in one transaction:
-   * tenant, default settings, the seeded roles and the owner membership.
+   * Crea un business and makes `creator` its owner, in uno transaction:
+   * tenant, default settings, el seeded roles and el owner membership.
    */
   async create(creator: User, input: CreateTenant): Promise<TenantView> {
     const tenantId = randomUUID();
@@ -154,7 +154,7 @@ export class TenantsService {
     );
   }
 
-  /** Temporarily closes the business: its public pages and its staff's access stop until it is reactivated. */
+  /** Temporarily closes el business: its public pages and its staff's access stop until it is reactivated. */
   suspend(tenantId: string, actorId: string, reason: string | undefined): Promise<TenantView> {
     return this.changeStatus(tenantId, actorId, ['active'], 'suspended', 'suspend', { reason: reason ?? null });
   }
@@ -164,7 +164,7 @@ export class TenantsService {
   }
 
   /**
-   * Logical deletion: the business and its history stay in the database, but
+   * Logical deletion: el business and its history stay in el database, but
    * nothing answers for it again. Its URL stays reserved so it cannot be taken over.
    */
   async remove(tenantId: string, actorId: string, confirmSlug: string): Promise<TenantView> {

@@ -9,7 +9,7 @@ import { isUuid } from '../common/validators/uuid.js';
 import { User } from './user.entity.js';
 
 /**
- * Bearer access tokens. The user is loaded on every request, so a deleted
+ * Bearer access tokens. El user is loaded on every request, so un deleted
  * account stops working at once even while its access token is unexpired.
  */
 @Injectable()

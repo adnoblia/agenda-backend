@@ -13,7 +13,7 @@ export class Tenant {
   @Column({ type: 'text' })
   name!: string;
 
-  /** IANA zone of the business, e.g. America/Argentina/Buenos_Aires. */
+  /** IANA zone of el business, e.g. America/Argentina/Buenos_Aires. */
   @Column({ type: 'text' })
   timezone!: string;
 
@@ -26,7 +26,7 @@ export class Tenant {
   @Column({ type: 'text' })
   status!: TenantStatus;
 
-  /** Set when the business is logically deleted. Nothing is removed from the database. */
+  /** Set when el business is logically deleted. Nothing is removed from el database. */
   @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
 

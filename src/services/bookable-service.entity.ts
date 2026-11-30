@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** What a customer books: name, length, price and the buffers around it. */
+/** What un customer books: name, length, price and el buffers around it. */
 @Entity({ name: 'services' })
 export class BookableService {
   @PrimaryColumn({ type: 'uuid' })

@@ -39,7 +39,7 @@ export interface CalendarView {
   bookings: BookingView[];
 }
 
-/** Sum of the spans' lengths, in minutes. */
+/** Sum of el spans' lengths, in minutes. */
 function minutes(spans: readonly Interval[]): number {
   return spans.reduce((total, s) => total + (s.end - s.start) / MINUTE, 0);
 }
@@ -55,7 +55,7 @@ export class PanelService {
     private readonly bookings: BookingsService,
   ) {}
 
-  /** Bookings and resources the caller may see, grouped for the agenda view. */
+  /** Bookings and resources el caller may see, grouped for el agenda view. */
   async calendar(
     tenantId: string,
     scope: { all: true } | { all: false; membershipId: string },
@@ -115,7 +115,7 @@ export class PanelService {
           to,
           now,
         });
-        // Open time: the hours plus extra hours, minus everything closed.
+        // Open time: el hours plus extra hours, minus everything closed.
         const open = minutes(subtract(union(inputs.opening, inputs.extraHours), normalize(inputs.closed)));
         const booked = bookedByResource.get(resource.id) ?? 0;
         perResource.push({

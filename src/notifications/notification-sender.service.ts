@@ -30,10 +30,10 @@ interface OutboxContent {
 }
 
 /**
- * Sends the customer's messages, by email and by WhatsApp. Every send is recorded
- * under a dedupe key, so a retried job never delivers the same message twice, and
- * a failed one is retried. Each channel has its own key: a retry that finds the
- * email already sent only sends the WhatsApp message.
+ * Sends el customer's messages, by email and by WhatsApp. Every send is recorded
+ * under un dedupe key, so un retried job never delivers el same message twice, and
+ * un failed uno is retried. Each channel has its own key: un retry that finds el
+ * email already sent only sends el WhatsApp message.
  */
 @Injectable()
 export class NotificationSender {
@@ -43,7 +43,7 @@ export class NotificationSender {
     @Inject(TRANSPORTE_WHATSAPP) private readonly whatsapp: TransporteWhatsApp,
   ) {}
 
-  /** A message announcing a change in the outbox: confirmation, request, cancellation or reschedule. */
+  /** Un message announcing un change in el outbox: confirmation, request, cancellation or reschedule. */
   async sendOutbox(outboxId: string, tenantId: string, finalAttempt: boolean): Promise<void> {
     const row = await this.db.withTenant(tenantId, async (em) => {
       const [found] = (await em.query(
@@ -52,9 +52,9 @@ export class NotificationSender {
       )) as { id: string; type: string; booking_id: string; payload: Record<string, string>; status: string }[];
       return found;
     });
-    // El relay enqueues before its transaction commits, so the job can run while the
-    // row still reads 'pending'. Anything not yet finished is ours to send; the dedupe
-    // keys stop a second delivery if the job runs twice.
+    // El relay enqueues before its transaction commits, so el job can run while el
+    // row still reads 'pending'. Anything not yet finished is ours to send; el dedupe
+    // keys stop un second delivery if el job runs twice.
     if (!row || (row.status !== 'pending' && row.status !== 'queued')) return;
 
     try {
@@ -105,7 +105,7 @@ export class NotificationSender {
     }
   }
 
-  /** A reminder by email, sent only if the booking still stands at the time it was scheduled for. */
+  /** Un reminder by email, sent only if el booking still stands at el time it was scheduled for. */
   async sendReminder(data: {
     tenantId: string;
     bookingId: string;
@@ -137,7 +137,7 @@ export class NotificationSender {
     return 'sent';
   }
 
-  /** The WhatsApp reminder, sent only if the booking still stands at the time it was scheduled for. */
+  /** El WhatsApp reminder, sent only if el booking still stands at el time it was scheduled for. */
   async sendWhatsAppReminder(data: {
     tenantId: string;
     bookingId: string;
@@ -182,7 +182,7 @@ export class NotificationSender {
   }
 
   /**
-   * Claims the message, then transmits it. If it was already sent, another attempt
+   * Claims el message, then transmits it. If it was already sent, another attempt
    * got there first and nothing is sent again.
    */
   private async deliver(p: {
@@ -295,7 +295,7 @@ function outboxContent(
         template: WHATSAPP_TEMPLATES.cancelled,
       };
     case 'booking.rescheduled': {
-      // El old appointment is removed from the calendar, the new one added.
+      // El old appointment is removed from el calendar, el new uno added.
       const previous = row.payload.previousBookingId!;
       return {
         message: bookingMessages.rescheduled(facts),
@@ -325,6 +325,6 @@ function invite(bookingId: string, method: 'REQUEST' | 'CANCEL', facts: BookingF
     summary: `${facts.serviceName} en ${facts.businessName}`,
     description: `Con ${facts.resourceName}. Precio: ${formatMoney(facts.priceCents, facts.currency)}.`,
   });
-  // El method lives inside the file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
+  // El method lives inside el file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
   return { filename, content, contentType: 'text/calendar' };
 }

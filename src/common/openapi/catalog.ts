@@ -2,7 +2,7 @@ import type { RESPONSE_SCHEMAS } from './schemas.js';
 
 type SchemaName = keyof typeof RESPONSE_SCHEMAS;
 
-/** What an operation returns on success. `list` wraps the shape in an array. */
+/** What an operation devuelve on success. `list` wraps el shape in an array. */
 export interface Success {
   status: number;
   schema?: SchemaName;
@@ -21,9 +21,9 @@ const list = (schema: SchemaName, description: string): Success => ({ status: 20
 const noContent = (description: string): Success => ({ status: 204, description });
 
 /**
- * One entry per operation, keyed by the operationId Swagger generates
- * (`<Controller>_<method>`). Summaries and responses live here, not on the
- * controllers, so the API surface can be read in one place.
+ * Uno entry per operation, keyed by el operationId Swagger generates
+ * (`<Controller>_<method>`). Summaries and responses live here, not on el
+ * controllers, so el API surface can be read in uno place.
  */
 export const OPERATIONS: Record<string, OperationDoc> = {
   AuthController_signUp: { summary: 'Crear cuenta', success: created('Session', 'Cuenta creada y sesión iniciada.') },

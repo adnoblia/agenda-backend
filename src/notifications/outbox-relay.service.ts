@@ -20,9 +20,9 @@ interface OutboxRow {
 }
 
 /**
- * Moves pending outbox messages onto the queue. Runs every few seconds. An
- * advisory lock keeps one instance relaying at a time; the job id derived from
- * the outbox row keeps a retried relay from queueing a message twice.
+ * Moves pending outbox messages onto el queue. Runs every few seconds. An
+ * advisory lock keeps uno instance relaying at un time; el job id derived from
+ * el outbox row keeps un retried relay from queueing un message twice.
  */
 @Injectable()
 export class OutboxRelay {
@@ -43,7 +43,7 @@ export class OutboxRelay {
     }
   }
 
-  /** Returns how many messages were moved onto the queue. */
+  /** Devuelve how many messages were moved onto el queue. */
   async relay(batchSize = 100): Promise<number> {
     return this.db.system(async (em) => {
       const [{ locked }] = (await em.query(`SELECT pg_try_advisory_xact_lock($1) AS locked`, [
@@ -61,7 +61,7 @@ export class OutboxRelay {
       );
 
       for (const row of rows) {
-        // Reminders follow the booking: they start when it is confirmed and stop when it moves or ends.
+        // Reminders follow el booking: they start when it is confirmed and stop when it moves or ends.
         if (row.type === 'booking.cancelled') {
           await this.reminders.cancel(row.booking_id);
         }

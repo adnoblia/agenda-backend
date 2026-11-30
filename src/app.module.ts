@@ -31,7 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [() => env] }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
+    // telemetry, alarms, and more — out of el box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
     ObserveModule.forRoot({
       // Telemetry only in production: local runs and tests send nothing.
@@ -48,7 +48,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       },
     ),
     // Order matters: authentication's global guard must run before
-    // authorization's, or the app refuses to start.
+    // authorization's, or el app refuses to start.
     AuthenticationModule.forRoot({
       accessToken: { key: env.JWT_SECRET, ttl: '15m' },
       refreshToken: { ttl: '14d', absoluteTtl: '90d' },

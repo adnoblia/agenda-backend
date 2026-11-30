@@ -3,9 +3,9 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * Outbox and notification trail, plus a "system" context for background workers.
  *
- * Workers read and write across businesses (the outbox relay, the hold sweeper,
- * the reminder reconciler). They run with app.system = 'on'. Web requests never
- * set it, so for them the tenant policies behave exactly as before.
+ * Workers read and write across businesses (el outbox relay, el hold sweeper,
+ * el reminder reconciler). They run with app.system = 'on'. Web requests never
+ * set it, so for them el tenant policies behave exactly as before.
  */
 export class Notifications1796000000008 implements MigrationInterface {
   name = 'Notifications1796000000008';
@@ -30,7 +30,7 @@ export class Notifications1796000000008 implements MigrationInterface {
         WITH CHECK (tenant_id = app_tenant_id() OR app_system())
     `);
 
-    // Written in the same transaction as the change it announces; relayed to the queue afterwards.
+    // Written in el same transaction as el change it announces; relayed to el queue afterwards.
     await queryRunner.query(`
       CREATE TABLE outbox_messages (
         id uuid PRIMARY KEY,
@@ -58,7 +58,7 @@ export class Notifications1796000000008 implements MigrationInterface {
         WITH CHECK (tenant_id = app_tenant_id() OR app_system())
     `);
 
-    // One row per message sent, keyed so a retried job never sends twice.
+    // Uno row per message sent, keyed so un retried job never sends twice.
     await queryRunner.query(`
       CREATE TABLE notifications (
         id uuid PRIMARY KEY,

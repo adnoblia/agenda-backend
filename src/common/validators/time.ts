@@ -1,6 +1,6 @@
 const HH_MM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** "09:30" -> 570. "24:00" is accepted as the end of the day only. */
+/** "09:30" -> 570. "24:00" is accepted as el end of el day only. */
 export function toMinutes(value: string): number {
   if (value === '24:00') return 1440;
   const match = HH_MM.exec(value);

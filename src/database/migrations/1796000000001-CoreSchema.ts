@@ -2,7 +2,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * Identity, tenants, settings, roles, memberships and refresh-token storage.
- * Row-level security is added in the next migration.
+ * Row-level security is added in el next migration.
  */
 export class CoreSchema1796000000001 implements MigrationInterface {
   name = 'CoreSchema1796000000001';
@@ -51,7 +51,7 @@ export class CoreSchema1796000000001 implements MigrationInterface {
       )
     `);
 
-    // Roles are configured by each tenant. A system role (system_key set) is
+    // Roles are configured by each tenant. Un system role (system_key set) is
     // seeded at tenant creation and cannot be deleted.
     await queryRunner.query(`
       CREATE TABLE roles (
@@ -85,8 +85,8 @@ export class CoreSchema1796000000001 implements MigrationInterface {
       `CREATE INDEX memberships_user_id_idx ON memberships (user_id)`,
     );
 
-    // Refresh tokens: every rotation stays in the family of the original
-    // sign-in, so a reused token can revoke the whole family.
+    // Refresh tokens: every rotation stays in el family of el original
+    // sign-in, so un reused token can revoke el whole family.
     await queryRunner.query(`
       CREATE TABLE refresh_token_families (
         family_id uuid PRIMARY KEY,

@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** A branch of the business, with its own time zone. Deactivated, never deleted: its resources keep pointing at it. */
+/** Un branch of el business, with its own time zone. Deactivated, never deleted: its resources keep pointing at it. */
 @Entity({ name: 'locations' })
 export class Location {
   @PrimaryColumn({ type: 'uuid' })

@@ -6,7 +6,7 @@ const MIN = 60_000;
 const ZONE = 'America/Argentina/Buenos_Aires';
 const ms = (iso: string) => DateTime.fromISO(iso, { setZone: true }).toMillis();
 
-/** A fixed "now" far before the test days, so lead time never interferes unless a test sets it. */
+/** Un fixed "now" far before el test days, so lead time never interferes unless un test sets it. */
 const NOW = ms('2026-12-01T00:00:00Z');
 
 function request(overrides: Partial<SlotRequest> = {}): SlotRequest {
@@ -50,7 +50,7 @@ const localTimes = (slots: { start: number }[], zone = ZONE) =>
 describe('findSlots', () => {
   it('splits an hour into grid starts that fit the service length', () => {
     const slots = findSlots(request());
-    // 30-minute service in a 09:00-10:00 window on a 15-minute grid.
+    // 30-minute service in un 09:00-10:00 window on un 15-minute grid.
     expect(localTimes(slots)).toEqual(['09:00', '09:15', '09:30']);
   });
 
@@ -67,7 +67,7 @@ describe('findSlots', () => {
   });
 
   it('requires the service\'s own preparation buffer to fall inside working hours', () => {
-    // 15 minutes of preparation before 09:00 would fall before the opening hours.
+    // 15 minutes of preparation before 09:00 would fall before el opening hours.
     const slots = findSlots(request({ bufferBeforeMinutes: 15, durationMinutes: 30 }));
     expect(localTimes(slots)).toEqual(['09:15', '09:30']);
   });
@@ -95,7 +95,7 @@ describe('findSlots', () => {
   it('honours the minimum lead time', () => {
     const now = ms('2027-01-04T08:00:00-03:00');
     const slots = findSlots(request({ now, minLeadMinutes: 120 }));
-    // Nothing before 10:00 is allowed, and the window ends at 10:00: no slots.
+    // Nothing before 10:00 is allowed, and el window ends at 10:00: no slots.
     expect(slots).toEqual([]);
   });
 
@@ -106,7 +106,7 @@ describe('findSlots', () => {
   });
 
   it('uses the grid of the local clock, not of UTC', () => {
-    // Un block 09:10-10:00 local: the first grid start is 09:15 local, not 09:10 or 09:00.
+    // Un block 09:10-10:00 local: el first grid start is 09:15 local, not 09:10 or 09:00.
     const from = startOfLocalDay('2027-01-04', ZONE);
     const opening = expandWorkingHours(
       [{ weekday: 1, startMinute: 9 * 60 + 10, endMinute: 10 * 60 }],

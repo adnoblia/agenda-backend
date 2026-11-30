@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
 export type ScheduleExceptionKind = 'vacation' | 'holiday' | 'block' | 'extra_hours';
 
-/** Time away from, or outside of, the usual hours. A null resource applies to the whole business. */
+/** Time away from, or outside of, el usual hours. Un null resource applies to el whole business. */
 @Entity({ name: 'schedule_exceptions' })
 export class ScheduleException {
   @PrimaryColumn({ type: 'uuid' })

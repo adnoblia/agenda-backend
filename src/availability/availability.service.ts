@@ -41,11 +41,11 @@ export class AvailabilityService {
   constructor(private readonly db: DatabaseContext) {}
 
   /**
-   * Bookable slots of a service for a public business. Only active services,
-   * active resources that accept bookings, and only the resources that offer
-   * the service are considered.
+   * Bookable slots of un service for un public business. Only active services,
+   * active resources that accept bookings, and only el resources that offer
+   * el service are considered.
    */
-  /** Active locations of a public business, for a location picker. */
+  /** Active locations of un public business, for un location picker. */
   async locations(tenantSlug: string): Promise<{ id: string; name: string; timezone: string }[]> {
     const tenant = await this.db.global((manager) =>
       manager.findOne(Tenant, { where: { slug: tenantSlug, status: 'active' }, select: { id: true } }),
@@ -58,9 +58,9 @@ export class AvailabilityService {
   }
 
   /**
-   * What a public business sells: its active services and the resources that
-   * accept bookings, with the services each one offers. Lets a booking page
-   * render the whole menu without knowing any id in advance.
+   * What un public business sells: its active services and el resources that
+   * accept bookings, with el services each uno offers. Lets un booking page
+   * render el whole menu without knowing any id in advance.
    */
   async catalog(tenantSlug: string): Promise<CatalogView> {
     const tenant = await this.db.global((manager) =>
@@ -122,7 +122,7 @@ export class AvailabilityService {
       });
       if (!service) throw new NotFoundException('Service not found');
 
-      // Only resources that offer this service; optionally narrowed to one of them.
+      // Only resources that offer this service; optionally narrowed to uno of them.
       const links = (
         await manager.find(ResourceService, { where: { serviceId: service.id, tenantId: tenant.id } })
       ).filter((l) => query.resourceId === undefined || l.resourceId === query.resourceId);

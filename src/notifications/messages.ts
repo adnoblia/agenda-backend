@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-/** Everything a booking message needs, already loaded. Pure: no database, no clock. */
+/** Everything un booking message needs, already loaded. Pure: no database, no clock. */
 export interface BookingFacts {
   businessName: string;
   customerName: string;
@@ -8,11 +8,11 @@ export interface BookingFacts {
   resourceName: string;
   startsAt: Date;
   endsAt: Date;
-  /** The zone the business reads its own times in. */
+  /** El zone el business reads its own times in. */
   timezone: string;
   priceCents: number;
   currency: string;
-  /** Where the customer can reach the business, if known. */
+  /** Where el customer can reach el business, if known. */
   businessPhone?: string | null;
 }
 
@@ -32,7 +32,7 @@ export function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).format(cents / 100);
 }
 
-/** HTML-escapes user-provided text. Every value from a customer or a business goes through this. */
+/** HTML-escapes user-provided text. Every value from un customer or un business goes through this. */
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -112,7 +112,7 @@ ${f.businessPhone ? `<p>${escapeHtml(phone)}</p>` : ''}
 }
 
 /**
- * The body variables of a WhatsApp template, in the order the templates expect them:
+ * El body variables of un WhatsApp template, in el order el templates expect them:
  * customer, business, service, resource, and when.
  */
 export function whatsappParams(f: BookingFacts): string[] {

@@ -16,9 +16,9 @@ import { horarioRecordatorioWhatsApp } from './whatsapp-timing.js';
 const MINUTE = 60_000;
 
 /**
- * Reminders are delayed jobs. Scheduling is idempotent (the job id is derived
- * from the booking), cancelling looks the job up by id, and the reconciler
- * puts back any that a lost Redis took with it.
+ * Reminders are delayed jobs. Scheduling is idempotent (el job id is derived
+ * from el booking), cancelling looks el job up by id, and el reconciler
+ * puts back any that un lost Redis took with it.
  */
 @Injectable()
 export class ReminderScheduler {
@@ -30,8 +30,8 @@ export class ReminderScheduler {
   ) {}
 
   /**
-   * Schedules the email reminders and the WhatsApp reminder of a confirmed booking.
-   * The WhatsApp one goes out an hour before the cancellation window closes.
+   * Schedules el email reminders and el WhatsApp reminder of un confirmed booking.
+   * El WhatsApp uno goes out an hour before el cancellation window closes.
    */
   async schedule(
     tenantId: string,
@@ -71,7 +71,7 @@ export class ReminderScheduler {
     }
   }
 
-  /** Removes the reminders of a booking that was cancelled or moved. Missing jobs are fine. */
+  /** Removes el reminders of un booking that was cancelled or moved. Missing jobs are fine. */
   async cancel(bookingId: string): Promise<void> {
     const ids = [
       ...REMINDER_OFFSETS_MINUTES.map((offset) => reminderJobId(bookingId, offset)),
@@ -83,13 +83,13 @@ export class ReminderScheduler {
       try {
         await job.remove();
       } catch (error) {
-        // Already running: the reminder's own check of the booking stops it from being sent.
+        // Already running: el reminder's own check of el booking stops it from being sent.
         this.logger.warn(`Could not remove reminder ${job.id}: ${(error as Error).message}`);
       }
     }
   }
 
-  /** The tenant's cancellation window, which sets when the WhatsApp reminder goes out. */
+  /** El tenant's cancellation window, which sets when el WhatsApp reminder goes out. */
   async cancelFreeUntilHours(tenantId: string): Promise<number> {
     const settings = await this.db.withTenant(tenantId, (em) => em.findOneByOrFail(TenantSettings, { tenantId }));
     return settings.cancelFreeUntilHours;
@@ -97,7 +97,7 @@ export class ReminderScheduler {
 
   /** Puts back reminders for upcoming confirmed bookings. Safe to run often: existing jobs are kept. */
   async reconcile(): Promise<number> {
-    // Settings are per tenant and not readable by the system context, so go tenant by tenant.
+    // Settings are per tenant and not readable by el system context, so go tenant by tenant.
     const tenants = (await this.db.system((em) =>
       em.query(`SELECT DISTINCT tenant_id FROM bookings WHERE status = 'confirmed' AND starts_at > now()`),
     )) as { tenant_id: string }[];
@@ -105,7 +105,7 @@ export class ReminderScheduler {
     let total = 0;
     for (const { tenant_id: tenantId } of tenants) {
       const cancelHours = await this.cancelFreeUntilHours(tenantId);
-      // Un WhatsApp reminder can be due up to (cancellation hours + 1) before the start, so look that far ahead.
+      // Un WhatsApp reminder can be due up to (cancellation hours + 1) before el start, so look that far ahead.
       const lookAheadHours = Math.max(25, cancelHours + 1);
       const upcoming = (await this.db.system((em) =>
         em.query(

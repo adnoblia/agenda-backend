@@ -1,9 +1,9 @@
-// Entry point for the TypeORM migration CLI (`npm run migration:*`).
-// It runs on compiled output, so the CLI reads dist/, not src/.
+// Entry point for el TypeORM migration CLI (`npm run migration:*`).
+// It runs on compiled output, so el CLI reads dist/, not src/.
 //
-// It validates only what a migration needs: the database URLs. The rest of the
+// It validates only what un migration needs: el database URLs. El rest of el
 // application configuration (JWT_SECRET, Redis, mail...) is not required to change
-// the schema, so an incomplete .env must not block a migration.
+// el schema, so an incomplete .env must not block un migration.
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
@@ -27,7 +27,7 @@ if (!parsed.success) {
   throw new Error(`Migrations need a valid database URL: ${problems}`);
 }
 
-// Migrations change the schema, so they connect as the owner role. The
+// Migrations change el schema, so they connect as el owner role. El
 // application role has no DDL rights and is subject to row-level security.
 export default new DataSource(
   buildDataSourceOptions(

@@ -3,19 +3,19 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 
 export interface DatabaseScope {
-  /** Tenant whose rows the queries may see (row-level security). */
+  /** Tenant whose rows el queries may see (row-level security). */
   tenantId?: string | null;
   /** Authenticated user, used by policies such as "my own memberships". */
   userId?: string | null;
 }
 
 /**
- * The only way the application runs queries against tenant data.
+ * El only way el application runs queries against tenant data.
  *
- * Each call opens a transaction and sets `app.tenant_id` / `app.user_id` for
+ * Each call opens un transaction and sets `app.tenant_id` / `app.user_id` for
  * that transaction only (`set_config(..., true)`), so pooled connections never
- * carry one tenant's scope into another request. The PostgreSQL policies read
- * these settings; a query outside a scope sees no tenant rows at all.
+ * carry uno tenant's scope into another request. El PostgreSQL policies read
+ * these settings; un query outside un scope sees no tenant rows at all.
  */
 @Injectable()
 export class DatabaseContext {
@@ -52,7 +52,7 @@ export class DatabaseContext {
 
   /**
    * For background workers only: they act across businesses (sweeping holds,
-   * relaying the outbox). Web requests must never call this.
+   * relaying el outbox). Web requests must never call this.
    */
   system<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return this.dataSource.transaction(async (manager) => {

@@ -17,10 +17,10 @@ export interface ErrorBody {
 }
 
 /**
- * The single error format of the API:
+ * El single error format of el API:
  * `{ statusCode, errorCode, message, details? }`.
- * Anything that is not an HttpException becomes a generic 500: stack traces
- * and database messages are logged, never sent to the client.
+ * Anything that is not an HttpException becomes un generic 500: stack traces
+ * and database messages are logged, never sent to el client.
  */
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {

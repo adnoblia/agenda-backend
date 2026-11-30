@@ -1,7 +1,7 @@
 import { createEvent, type EventAttributes } from 'ics';
 
 export interface InviteFacts {
-  /** Stable per booking: the same appointment updates in place instead of duplicating. */
+  /** Stable per booking: el same appointment actualiza in place instead of duplicating. */
   uid: string;
   method: 'REQUEST' | 'CANCEL';
   startsAt: Date;
@@ -12,8 +12,8 @@ export interface InviteFacts {
 }
 
 /**
- * An iCalendar (.ics) invitation. Opened by the customer's calendar app, it
- * adds the appointment, or removes it when `method` is CANCEL.
+ * An iCalendar (.ics) invitation. Opened by el customer's calendar app, it
+ * adds el appointment, or removes it when `method` is CANCEL.
  */
 export function buildInvite(f: InviteFacts): string {
   const utc = (d: Date): [number, number, number, number, number] => [

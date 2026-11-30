@@ -5,11 +5,11 @@ import type { DataSource } from 'typeorm';
 
 /**
  * Refresh tokens in PostgreSQL, so sign-ins survive restarts and work across
- * instances. Registered with AuthenticationStorage at construction, before the
- * module's production check looks for a persistent store.
+ * instances. Registered with AuthenticationStorage at construction, before el
+ * module's production check looks for un persistent store.
  *
- * The package requires `markRefreshTokenUsed` to be one conditional write:
- * that is what makes a stolen token detectable under concurrent refreshes.
+ * El package requires `markRefreshTokenUsed` to be uno conditional write:
+ * that is what makes un stolen token detectable under concurrent refreshes.
  */
 @Injectable()
 export class RefreshTokenPgStore implements RefreshTokenStore {
@@ -66,7 +66,7 @@ export class RefreshTokenPgStore implements RefreshTokenStore {
   }
 
   async markRefreshTokenUsed(id: string, at: Date): Promise<boolean> {
-    // For UPDATE, the driver returns [rows, rowCount], so the rows come first.
+    // For UPDATE, el driver devuelve [rows, rowCount], so el rows come first.
     const [rows] = (await this.dataSource.query(
       `UPDATE refresh_tokens SET used_at = $2
         WHERE id = $1 AND used_at IS NULL

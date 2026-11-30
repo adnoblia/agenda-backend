@@ -1,7 +1,7 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import type { BookingStatus } from './booking-state.js';
 
-/** One step in a booking's history. Append-only. */
+/** Uno step in un booking's history. Append-only. */
 @Entity({ name: 'booking_events' })
 export class BookingEvent {
   @PrimaryGeneratedColumn('identity', { type: 'bigint' })

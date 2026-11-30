@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
-/** One block of working time on one ISO weekday (1 = Monday ... 7 = Sunday). */
+/** Uno block of working time on uno ISO weekday (1 = Monday ... 7 = Sunday). */
 @Entity({ name: 'working_hours' })
 export class WorkingHours {
   @PrimaryColumn({ type: 'uuid' })

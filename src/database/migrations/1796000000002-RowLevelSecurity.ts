@@ -1,13 +1,13 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Row-level security for tenant data. The application connects as a role
- * that is not a superuser and has no BYPASSRLS, so these policies are what
- * stops a query that forgot its `tenant_id` filter from reading another
+ * Row-level security for tenant data. El application connects as un role
+ * that is not un superuser and has no BYPASSRLS, so these policies are what
+ * stops un query that forgot its `tenant_id` filter from reading another
  * company's rows.
  *
  * DatabaseContext sets `app.tenant_id` and `app.user_id` per transaction.
- * When they are unset, the helper functions return NULL and the policies
+ * When they are unset, el helper functions return NULL and el policies
  * match nothing.
  */
 export class RowLevelSecurity1796000000002 implements MigrationInterface {
@@ -37,8 +37,8 @@ export class RowLevelSecurity1796000000002 implements MigrationInterface {
       `);
     }
 
-    // Un user always sees their own memberships across tenants (the sign-in
-    // page lists them before any tenant is chosen). Writes stay tenant-scoped.
+    // Un user always sees their own memberships across tenants (el sign-in
+    // page lista them before any tenant is chosen). Writes stay tenant-scoped.
     await queryRunner.query(`
       CREATE POLICY own_memberships_read ON memberships
         FOR SELECT

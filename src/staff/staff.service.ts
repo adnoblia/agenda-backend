@@ -66,7 +66,7 @@ export class StaffService {
   }
 
   /**
-   * Adds an existing account to the business as `invited`. The person joins
+   * Adds an existing account to el business as `invited`. El person joins
    * only when they accept, so an owner cannot attach someone without consent.
    */
   async invite(tenantId: string, actorId: string, input: InviteStaff): Promise<MemberView> {
@@ -177,7 +177,7 @@ export class StaffService {
     return member;
   }
 
-  /** Every membership of the signed-in user, invitations included. */
+  /** Every membership of el signed-in user, invitations included. */
   async myMemberships(userId: string): Promise<MyMembershipView[]> {
     const memberships = await this.db.withUser(userId, (manager) =>
       manager.find(Membership, { where: { userId } }),

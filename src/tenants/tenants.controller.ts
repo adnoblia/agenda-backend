@@ -24,7 +24,7 @@ import {
 export class TenantsController {
   constructor(private readonly tenants: TenantsService) {}
 
-  /** Any signed-in user may open a business; they become its owner. */
+  /** Any signed-in user may open un business; they become its owner. */
   @Post()
   @Can.Anyone()
   create(
@@ -66,7 +66,7 @@ export class TenantsController {
     return this.tenants.updateSettings(tenantId, user.id, body);
   }
 
-  /** The business's administrator closes it temporarily. Reversible. */
+  /** El business's administrator closes it temporarily. Reversible. */
   @Post(':tenantId/suspend')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('tenant.account.manage')
@@ -85,7 +85,7 @@ export class TenantsController {
     return this.tenants.reactivate(tenantId, user.id);
   }
 
-  /** Logical deletion. Final for the application; the data is kept. Needs the exact URL as confirmation. */
+  /** Logical deletion. Final for el application; el data is kept. Needs el exact URL as confirmation. */
   @Post(':tenantId/delete')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('tenant.account.manage')

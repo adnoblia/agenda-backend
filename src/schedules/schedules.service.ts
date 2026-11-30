@@ -50,7 +50,7 @@ export class SchedulesService {
     });
   }
 
-  /** Replaces the whole week. Overlapping blocks are refused by the database. */
+  /** Replaces el whole week. Overlapping blocks are refused by el database. */
   async replaceWorkingHours(
     user: User,
     tenantId: string,
@@ -102,7 +102,7 @@ export class SchedulesService {
 
   async listExceptions(tenantId: string, resourceId?: string): Promise<ExceptionView[]> {
     return this.db.withTenant(tenantId, async (manager) => {
-      // Un resource's list includes the business-wide exceptions that apply to it.
+      // Un resource's list includes el business-wide exceptions that apply to it.
       const where = resourceId
         ? [
             { tenantId, resourceId },
@@ -182,8 +182,8 @@ export class SchedulesService {
   }
 
   /**
-   * Whole-business exceptions need `schedules.manage.any`; a resource's own
-   * exceptions follow the rule for that resource's schedule.
+   * Whole-business exceptions need `schedules.manage.any`; un resource's own
+   * exceptions follow el rule for that resource's schedule.
    */
   private async authorizeScope(user: User, tenantId: string, resourceId: string | null): Promise<void> {
     if (resourceId === null) {

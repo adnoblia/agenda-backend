@@ -16,7 +16,7 @@ import {
   type StaffBooking,
 } from './bookings.schemas.js';
 
-/** Each action checks `bookings.manage.*` for its resource in the service; reads check `bookings.read.*`. */
+/** Each action verifica `bookings.manage.*` for its resource in el service; reads check `bookings.read.*`. */
 @ApiTags('bookings')
 @ApiBearerAuth()
 @RequireMembership()

@@ -3,7 +3,7 @@ import { z } from 'zod';
 const instant = z.iso.datetime({ offset: true });
 const MAX_DAYS = 366;
 
-/** A time window for the panel: half-open [from, to), at most a year. */
+/** Un time window for el panel: half-open [from, to), at most un year. */
 export const panelRangeSchema = z
   .strictObject({ from: instant, to: instant })
   .refine((q) => Date.parse(q.from) < Date.parse(q.to), { message: 'from must be before to', path: ['to'] })

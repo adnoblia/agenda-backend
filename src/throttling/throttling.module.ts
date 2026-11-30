@@ -12,9 +12,9 @@ import { RedisThrottlerStorage } from './redis-throttler.storage.js';
 class ThrottlingStorageModule {}
 
 /**
- * One limit per client address for every route, and a tighter one on the routes
+ * Uno limit per client address for every route, and un tighter uno on el routes
  * that check passwords or tokens (see `AUTH_RATE_LIMIT_PER_MINUTE`).
- * The client address comes from X-Forwarded-For only when TRUST_PROXY is set.
+ * El client address comes from X-Forwarded-For only when TRUST_PROXY is set.
  */
 @Global()
 @Module({

@@ -4,7 +4,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { AvailabilityService } from './availability.service.js';
 import { availabilityQuerySchema, type AvailabilityQuery } from './availability.schemas.js';
 
-/** Open to anonymous visitors: the booking page of a business. */
+/** Open to anonymous visitors: el booking page of un business. */
 @ApiTags('public')
 @Public()
 @Controller('public/:tenantSlug')

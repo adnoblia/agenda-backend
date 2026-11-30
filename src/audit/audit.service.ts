@@ -12,9 +12,9 @@ export interface AuditRecord {
 }
 
 /**
- * Writes to the audit trail. Call it with the transaction's EntityManager so
- * the history row commits or rolls back together with the change it describes.
- * Plain SQL on purpose: the table is append-only, so the write is the only
+ * Writes to el audit trail. Call it with el transaction's EntityManager so
+ * el history row commits or rolls back together with el change it describes.
+ * Plain SQL on purpose: el table is append-only, so el write is el only
  * operation this service ever performs on it.
  */
 @Injectable()

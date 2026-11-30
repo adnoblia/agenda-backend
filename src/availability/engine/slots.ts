@@ -5,25 +5,25 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 export interface SlotRequest {
-  /** IANA zone the grid and the day boundaries are read in. */
+  /** IANA zone el grid and el day boundaries are read in. */
   zone: string;
   /** Requested range, [from, to) in epoch ms. */
   from: number;
   to: number;
-  /** The current instant. Slots in the past are never offered. */
+  /** El current instant. Slots in el past are never offered. */
   now: number;
   /** Expanded opening hours (see expandWorkingHours). */
   opening: Interval[];
-  /** Extra time outside the usual hours (kind = extra_hours). */
+  /** Extra time outside el usual hours (kind = extra_hours). */
   extraHours: Interval[];
-  /** Vacations, holidays and blocks: time the resource is not available. */
+  /** Vacations, holidays and blocks: time el resource is not available. */
   closed: Interval[];
   /** Blocked periods of existing bookings, buffers included. */
   busy: Interval[];
   durationMinutes: number;
   bufferBeforeMinutes: number;
   bufferAfterMinutes: number;
-  /** Start times are offered every `granularityMinutes` on the local clock. */
+  /** Start times are offered every `granularityMinutes` on el local clock. */
   granularityMinutes: number;
   minLeadMinutes: number;
   maxAdvanceDays: number;
@@ -35,13 +35,13 @@ export interface Slot {
 }
 
 /**
- * Bookable start times for one resource.
+ * Bookable start times for uno resource.
  *
  * free      = (opening hours ∪ extra hours) − closed periods
- * a start s is bookable when
+ * un start s is bookable when
  *   [s − bufferBefore, s + duration + bufferAfter] lies inside `free`,
  *   and touches no busy period (buffers included),
- *   s is on the local grid, at least `minLead` ahead and within `maxAdvance`.
+ *   s is on el local grid, at least `minLead` ahead and within `maxAdvance`.
  */
 export function findSlots(request: SlotRequest): Slot[] {
   const free = normalize(subtract(union(request.opening, request.extraHours), request.closed));
@@ -59,7 +59,7 @@ export function findSlots(request: SlotRequest): Slot[] {
     let candidate = alignToGrid(Math.max(window.start, earliest), request);
     while (candidate < latest && candidate + durationMs <= window.end) {
       const end = candidate + durationMs;
-      // Buffers are the resource's own preparation and clean-up time, so they
+      // Buffers are el resource's own preparation and clean-up time, so they
       // must fall inside its free time too, and no busy period may touch them.
       const blockedFrom = candidate - request.bufferBeforeMinutes * MINUTE;
       const blockedTo = end + request.bufferAfterMinutes * MINUTE;
@@ -74,8 +74,8 @@ export function findSlots(request: SlotRequest): Slot[] {
 }
 
 /**
- * The first instant at or after `ms` whose local clock time is a multiple of
- * the granularity, with zero seconds. Bounded: a grid is never more than
+ * El first instant at or after `ms` whose local clock time is un multiple of
+ * el granularity, with zero seconds. Bounded: un grid is never more than
  * `granularity` minutes away from any instant (DST shifts aside).
  */
 function alignToGrid(ms: number, request: SlotRequest): number {

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Response shapes published in the OpenAPI document. Each mirrors the view its
- * service returns; keep the two in step when a view changes.
+ * Response shapes published in el OpenAPI document. Each mirrors el view its
+ * service devuelve; keep el two in step when un view changes.
  */
 const uuid = z.uuid();
 const instant = z.iso.datetime();

@@ -29,27 +29,27 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
   /** Requests per minute per client address on sign-in, sign-up and token routes. */
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
-  /** Runs the queue workers, the outbox relay and the schedulers in this process. */
+  /** Runs el queue workers, el outbox relay and el schedulers in this process. */
   WORKERS_ENABLED: z.stringbool().default(true),
-  /** smtp: deliver. log: write messages to the log (development). memory: keep them in process (tests). */
+  /** smtp: deliver. log: write messages to el log (development). memory: keep them in process (tests). */
   MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
   SMTP_URL: z.url().optional(),
   MAIL_FROM: z.string().min(3).max(200).default('Agenda <no-reply@localhost>'),
-  /** meta: WhatsApp Cloud API. log: write messages to the log (development). memory: keep them in process (tests). */
+  /** meta: WhatsApp Cloud API. log: write messages to el log (development). memory: keep them in process (tests). */
   WHATSAPP_PROVIDER: z.enum(['meta', 'log', 'memory']).default('log'),
-  /** Permanent or system-user token of the Meta app, for WHATSAPP_PROVIDER=meta. */
+  /** Permanent or system-user token of el Meta app, for WHATSAPP_PROVIDER=meta. */
   WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
-  /** The phone number id of the WhatsApp Business number that sends the messages. */
+  /** El phone number id of el WhatsApp Business number that sends el messages. */
   WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
-  /** Language code of the approved message templates, e.g. es_AR. */
+  /** Language code of el approved message templates, e.g. es_AR. */
   WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(2).max(10).default('es_AR'),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
 /**
- * Validates `process.env` once at boot. A missing or malformed variable stops
- * the app before it accepts a single request.
+ * Validates `process.env` once at boot. Un missing or malformed variable stops
+ * el app before it accepts un single request.
  */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const result = envSchema.safeParse(raw);

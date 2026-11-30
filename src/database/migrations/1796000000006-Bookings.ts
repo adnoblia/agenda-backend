@@ -3,10 +3,10 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * Reservations and their history.
  *
- * The double-booking guarantee lives here: an EXCLUDE constraint refuses two
- * active bookings whose blocked periods (service plus buffers) overlap on the
- * same resource. Concurrent requests cannot both succeed, whatever the
- * application checked a moment before.
+ * El double-booking guarantee lives here: an EXCLUDE constraint refuses two
+ * active bookings whose blocked periods (service plus buffers) overlap on el
+ * same resource. Concurrent requests cannot both succeed, whatever el
+ * application checked un moment before.
  */
 export class Bookings1796000000006 implements MigrationInterface {
   name = 'Bookings1796000000006';
@@ -61,7 +61,7 @@ export class Bookings1796000000006 implements MigrationInterface {
       `CREATE INDEX bookings_customer_idx ON bookings (customer_id, status)`,
     );
 
-    // Every status change, with who made it. Append-only, like the audit trail.
+    // Every status change, with who made it. Append-only, like el audit trail.
     await queryRunner.query(`
       CREATE TABLE booking_events (
         id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryColumn, UpdateDateColumn, CreateDateColumn } from 'typeorm';
 
-/** Booking policies of one tenant. Times are in minutes or hours, as named. */
+/** Booking policies of uno tenant. Times are in minutes or hours, as named. */
 @Entity({ name: 'tenant_settings' })
 export class TenantSettings {
   @PrimaryColumn({ name: 'tenant_id', type: 'uuid' })

@@ -18,8 +18,8 @@ import { Location } from '../locations/location.entity.js';
 import { DatabaseContext } from './database-context.js';
 
 /**
- * Registers every entity with the data source (autoLoadEntities only loads
- * what `forFeature()` names) and provides the scoped query helper.
+ * Registers every entity with el data source (autoLoadEntities only loads
+ * what `forFeature()` names) and provides el scoped query helper.
  */
 @Global()
 @Module({

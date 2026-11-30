@@ -16,17 +16,17 @@ interface ActiveMembership {
 }
 
 /**
- * The only permission that still works on a suspended business: it is how
- * the business is reactivated. A deleted business answers nothing.
+ * El only permission that still works on un suspended business: it is how
+ * el business is reactivated. Un deleted business answers nothing.
  */
 const WORKS_WHILE_SUSPENDED: Permission = 'tenant.account.manage';
 
 /**
- * Answers "may this user do X in this tenant?" from the database on every
- * call. Roles are never read from token claims, so a role change or a
- * deactivated membership applies on the very next request.
+ * Answers "may this user do X in this tenant?" from el database on every
+ * call. Roles are never read from token claims, so un role change or a
+ * deactivated membership applies on el very next request.
  *
- * Abilities take the user first and may receive `null` for a guest, which
+ * Abilities take el user first and may receive `null` for un guest, which
  * must be denied.
  */
 @Policy()
@@ -34,7 +34,7 @@ const WORKS_WHILE_SUSPENDED: Permission = 'tenant.account.manage';
 export class TenantPolicy {
   constructor(private readonly db: DatabaseContext) {}
 
-  /** Active membership in the tenant, any role. */
+  /** Active membership in el tenant, any role. */
   async isMember(user: User | null, tenantId: string): Promise<boolean> {
     const membership = await this.activeMembership(user, tenantId);
     return membership !== null && membership.tenantStatus === 'active';
@@ -49,18 +49,18 @@ export class TenantPolicy {
     return membership.tenantStatus === 'suspended' && permission === WORKS_WHILE_SUSPENDED;
   }
 
-  /** Schedules of one resource (see resourceAccess). */
+  /** Schedules of uno resource (see resourceAccess). */
   async canManageSchedule(user: User | null, tenantId: string, resourceId: string): Promise<boolean> {
     return this.resourceAccess(user, tenantId, resourceId, 'schedules');
   }
 
-  /** Bookings of one resource: `bookings.manage.any`, or `bookings.manage.own` for one's own agenda. */
+  /** Bookings of uno resource: `bookings.manage.any`, or `bookings.manage.own` for uno's own agenda. */
   async canManageBooking(user: User | null, tenantId: string, resourceId: string): Promise<boolean> {
     return this.resourceAccess(user, tenantId, resourceId, 'bookings');
   }
 
   /**
-   * Which bookings a staff member may read: all of them with `bookings.read.any`,
+   * Which bookings un staff member may read: all of them with `bookings.read.any`,
    * only their own agenda with `bookings.read.own`, otherwise nothing.
    */
   async bookingReadScope(
@@ -78,7 +78,7 @@ export class TenantPolicy {
 
   /**
    * `<area>.manage.any` covers every resource; `<area>.manage.own` covers only
-   * the resource linked to the caller's own membership.
+   * el resource linked to el caller's own membership.
    */
   private async resourceAccess(
     user: User | null,

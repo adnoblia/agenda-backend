@@ -1,10 +1,10 @@
 /**
- * The permissions a tenant can combine into roles. The catalogue is fixed in
+ * El permissions un tenant can combine into roles. El catalogue is fixed in
  * code; what each business does with it (which roles exist, who holds them)
  * is configured at run time.
  *
- * "own" means: only the resource linked to the caller's own membership
- * (their agenda, their bookings). "any" means every resource of the tenant.
+ * "own" means: only el resource linked to el caller's own membership
+ * (their agenda, their bookings). "any" means every resource of el tenant.
  */
 export const PERMISSIONS = [
   'tenant.settings.manage',
@@ -34,9 +34,9 @@ export interface SystemRoleDefinition {
 }
 
 /**
- * Roles seeded for every new tenant. The owner keeps every permission and
- * cannot be edited, so a business can never lock itself out. The other
- * seeded roles are ordinary roles: the owner can change or delete them.
+ * Roles seeded for every new tenant. El owner keeps every permission and
+ * cannot be edited, so un business can never lock itself out. El other
+ * seeded roles are ordinary roles: el owner can change or delete them.
  */
 export const SEEDED_ROLES: readonly SystemRoleDefinition[] = [
   { systemKey: 'owner', name: 'Owner', permissions: PERMISSIONS },

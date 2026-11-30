@@ -5,7 +5,7 @@ import type { User } from '../identity/user.entity.js';
 const TENANT = '5f1c2a0e-9b7d-4c3e-8a1f-0123456789ab';
 const alice = { id: 'a0000000-0000-4000-8000-000000000001' } as User;
 
-/** A policy whose database answers with the given membership and role. */
+/** Un policy whose database answers with el given membership and role. */
 function policyWith(membership: object | null, role: object | null = null) {
   const manager = {
     findOne: vi.fn(async (entity: { name: string }) => {
