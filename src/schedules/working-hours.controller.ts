@@ -6,7 +6,7 @@ import { User } from '../identity/user.entity.js';
 import { SchedulesService, type WorkingBlockView } from './schedules.service.js';
 import { replaceWorkingHoursSchema, type ReplaceWorkingHours } from './schedules.schemas.js';
 
-/** Authorization is per resource: el service verifica `schedules.manage.*` for it. */
+/** La autorización es por recurso: el servicio verifica `schedules.manage.*` para él. */
 @ApiTags('schedules')
 @ApiBearerAuth()
 @RequireMembership()

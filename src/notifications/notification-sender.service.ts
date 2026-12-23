@@ -5,7 +5,15 @@ import { Customer } from '../customers/customer.entity.js';
 import { BookableService } from '../services/bookable-service.entity.js';
 import { Resource } from '../resources/resource.entity.js';
 import { Tenant } from '../tenants/tenant.entity.js';
-import { bookingMessages, formatMoney, whatsappParams, type BookingFacts, type RenderedMessage } from './messages.js';
+import {
+  bookingMessages,
+  formatMoney,
+  paymentWhatsappParams,
+  whatsappParams,
+  type BookingFacts,
+  type RenderedMessage,
+} from './messages.js';
+import { TenantSettings } from '../tenants/tenant-settings.entity.js';
 import { zoneOf } from '../locations/zone.js';
 import { buildInvite } from './calendar.js';
 import { Mailer } from '@nestjs/mail';
@@ -27,13 +35,15 @@ interface OutboxContent {
   message: RenderedMessage;
   attachments: Attachment[];
   template: string;
+  /** Variables de la plantilla; si no van, las cinco habituales. */
+  params?: string[];
 }
 
 /**
- * Sends el customer's messages, by email and by WhatsApp. Every send is recorded
- * under un dedupe key, so un retried job never delivers el same message twice, and
- * un failed uno is retried. Each channel has its own key: un retry that finds el
- * email already sent only sends el WhatsApp message.
+ * Envía los mensajes al cliente, por correo y por WhatsApp. Cada envío se registra
+ * con una clave de deduplicación, así una tarea reintentada nunca entrega dos veces el
+ * mismo mensaje, y uno fallido se reintenta. Cada canal tiene su propia clave: un reintento
+ * que encuentra el correo ya enviado solo envía el mensaje de WhatsApp.
  */
 @Injectable()
 export class NotificationSender {
@@ -43,7 +53,7 @@ export class NotificationSender {
     @Inject(TRANSPORTE_WHATSAPP) private readonly whatsapp: TransporteWhatsApp,
   ) {}
 
-  /** Un message announcing un change in el outbox: confirmation, request, cancellation or reschedule. */
+  /** Un mensaje que anuncia un cambio del outbox: confirmación, solicitud, cancelación o reprogramación. */
   async sendOutbox(outboxId: string, tenantId: string, finalAttempt: boolean): Promise<void> {
     const row = await this.db.withTenant(tenantId, async (em) => {
       const [found] = (await em.query(
@@ -52,9 +62,9 @@ export class NotificationSender {
       )) as { id: string; type: string; booking_id: string; payload: Record<string, string>; status: string }[];
       return found;
     });
-    // El relay enqueues before its transaction commits, so el job can run while el
-    // row still reads 'pending'. Anything not yet finished is ours to send; el dedupe
-    // keys stop un second delivery if el job runs twice.
+    // El relay encola antes de que se confirme su transacción, así que la tarea puede ejecutarse mientras
+    // la fila todavía dice 'pending'. Todo lo que no terminó nos toca enviarlo; las claves de
+    // deduplicación impiden una segunda entrega si la tarea se ejecuta dos veces.
     if (!row || (row.status !== 'pending' && row.status !== 'queued')) return;
 
     try {
@@ -95,7 +105,7 @@ export class NotificationSender {
           bookingId: row.booking_id,
           recipient: loaded.phone,
           transmit: () =>
-            this.enviarWhatsApp(loaded.phone!, content.template, loaded.facts, content.message.text),
+            this.enviarWhatsApp(loaded.phone!, content.template, loaded.facts, content.message.text, content.params),
         });
       }
       await this.setOutbox(tenantId, outboxId, 'sent', null);
@@ -105,7 +115,7 @@ export class NotificationSender {
     }
   }
 
-  /** Un reminder by email, sent only if el booking still stands at el time it was scheduled for. */
+  /** Un recordatorio por correo, enviado solo si la reserva sigue en pie en el horario para el que se programó. */
   async sendReminder(data: {
     tenantId: string;
     bookingId: string;
@@ -137,7 +147,7 @@ export class NotificationSender {
     return 'sent';
   }
 
-  /** El WhatsApp reminder, sent only if el booking still stands at el time it was scheduled for. */
+  /** El recordatorio de WhatsApp, enviado solo si la reserva sigue en pie en el horario para el que se programó. */
   async sendWhatsAppReminder(data: {
     tenantId: string;
     bookingId: string;
@@ -171,19 +181,25 @@ export class NotificationSender {
     );
   }
 
-  private async enviarWhatsApp(para: string, plantilla: string, hechos: BookingFacts, texto: string): Promise<string> {
+  private async enviarWhatsApp(
+    para: string,
+    plantilla: string,
+    hechos: BookingFacts,
+    texto: string,
+    parametros: string[] = whatsappParams(hechos),
+  ): Promise<string> {
     const resultado = await this.whatsapp.enviar({
       para,
       plantilla,
-      parametros: whatsappParams(hechos),
+      parametros,
       texto,
     });
     return resultado.id;
   }
 
   /**
-   * Claims el message, then transmits it. If it was already sent, another attempt
-   * got there first and nothing is sent again.
+   * Reclama el mensaje y luego lo transmite. Si ya se envió, otro intento llegó
+   * primero y no se vuelve a enviar nada.
    */
   private async deliver(p: {
     tenantId: string;
@@ -242,11 +258,12 @@ export class NotificationSender {
   private async load(tenantId: string, bookingId: string): Promise<Loaded> {
     return this.db.withTenant(tenantId, async (em) => {
       const booking = await em.findOneOrFail(Booking, { where: { id: bookingId, tenantId } });
-      const [customer, service, resource, tenant] = await Promise.all([
+      const [customer, service, resource, tenant, settings] = await Promise.all([
         em.findOneByOrFail(Customer, { id: booking.customerId, tenantId }),
         em.findOneByOrFail(BookableService, { id: booking.serviceId, tenantId }),
         em.findOneByOrFail(Resource, { id: booking.resourceId, tenantId }),
         em.findOneByOrFail(Tenant, { id: tenantId }),
+        em.findOneByOrFail(TenantSettings, { tenantId }),
       ]);
       return {
         status: booking.status,
@@ -264,13 +281,17 @@ export class NotificationSender {
           timezone: await zoneOf(em, resource, tenant.timezone),
           priceCents: booking.priceCents,
           currency: booking.currency,
+          businessPhone: settings.whatsappPhone,
+          paymentHolder: settings.paymentHolder,
+          paymentAccount: settings.paymentAccount,
+          paymentAlias: settings.paymentAlias,
         },
       };
     });
   }
 }
 
-/** What an outbox message says, by email and on WhatsApp. */
+/** Lo que dice un mensaje del outbox, por correo y por WhatsApp. */
 function outboxContent(
   row: { id: string; type: string; booking_id: string; payload: Record<string, string> },
   facts: BookingFacts,
@@ -288,6 +309,13 @@ function outboxContent(
         attachments: [],
         template: WHATSAPP_TEMPLATES.requested,
       };
+    case 'booking.payment_requested':
+      return {
+        message: bookingMessages.paymentRequested(facts),
+        attachments: [],
+        template: WHATSAPP_TEMPLATES.paymentRequested,
+        params: paymentWhatsappParams(facts),
+      };
     case 'booking.cancelled':
       return {
         message: bookingMessages.cancelled(facts),
@@ -295,7 +323,7 @@ function outboxContent(
         template: WHATSAPP_TEMPLATES.cancelled,
       };
     case 'booking.rescheduled': {
-      // El old appointment is removed from el calendar, el new uno added.
+      // La cita anterior se quita del calendario y se agrega la nueva.
       const previous = row.payload.previousBookingId!;
       return {
         message: bookingMessages.rescheduled(facts),
@@ -325,6 +353,6 @@ function invite(bookingId: string, method: 'REQUEST' | 'CANCEL', facts: BookingF
     summary: `${facts.serviceName} en ${facts.businessName}`,
     description: `Con ${facts.resourceName}. Precio: ${formatMoney(facts.priceCents, facts.currency)}.`,
   });
-  // El method lives inside el file (METHOD:REQUEST / CANCEL); MIME parameters are not allowed here.
+  // El método va dentro del archivo (METHOD:REQUEST / CANCEL); aquí no se permiten parámetros MIME.
   return { filename, content, contentType: 'text/calendar' };
 }

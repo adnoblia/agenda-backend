@@ -4,7 +4,7 @@ import { bearer, type Session, uniqueSuffix } from './create-app.js';
 
 export type Api = ReturnType<typeof request>;
 
-/** Creates a business owned by `owner` and resolves its seeded role ids by name. */
+/** Crea un negocio cuyo propietario es `owner` y resuelve por nombre los ids de sus roles precargados. */
 export async function createBusiness(app: NestExpressApplication, owner: Session) {
   const suffix = uniqueSuffix();
   const created = await request(app.getHttpServer())
@@ -34,7 +34,7 @@ export async function createBusiness(app: NestExpressApplication, owner: Session
 
 export type Business = Awaited<ReturnType<typeof createBusiness>>;
 
-/** Invites `person` with the named role and has them accept. Returns the membership id. */
+/** Invita a `person` con el rol indicado y hace que acepte. Devuelve el id de la membresía. */
 export async function addStaff(
   app: NestExpressApplication,
   owner: Session,

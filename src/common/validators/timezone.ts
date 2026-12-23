@@ -1,4 +1,4 @@
-/** True when `zone` is an IANA time zone name this runtime knows (e.g. America/Santiago). */
+/** Verdadero cuando `zone` es un nombre de zona horaria IANA que este entorno conoce (p. ej. America/Santiago). */
 export function isValidTimezone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });

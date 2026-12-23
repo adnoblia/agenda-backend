@@ -8,7 +8,7 @@ export class Customer {
   @Column({ name: 'tenant_id', type: 'uuid' })
   tenantId!: string;
 
-  /** Set when el customer has their own account. */
+  /** Se rellena cuando el cliente tiene su propia cuenta. */
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId!: string | null;
 

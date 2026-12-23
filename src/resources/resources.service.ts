@@ -11,6 +11,7 @@ import { BookableService } from '../services/bookable-service.entity.js';
 import { Resource, type ResourceType } from './resource.entity.js';
 import { ResourceService } from './resource-service.entity.js';
 import type { CreateResource, SetResourceServices, UpdateResource } from './resources.schemas.js';
+import { syncMembership } from '../roles/role-services.sync.js';
 
 export interface ResourceServiceLink {
   serviceId: string;
@@ -78,6 +79,9 @@ export class ResourcesService {
           timezone: input.timezone ?? null,
           color: input.color ?? null,
         });
+        if (input.type === 'staff' && input.membershipId) {
+          await syncMembership(manager, tenantId, input.membershipId);
+        }
         await this.audit.record(manager, {
           tenantId,
           actorUserId: actorId,
@@ -122,7 +126,7 @@ export class ResourcesService {
     return this.get(tenantId, resourceId);
   }
 
-  /** Replaces el full list of services this resource offers. */
+  /** Reemplaza la lista completa de servicios que ofrece este recurso. */
   async setServices(
     tenantId: string,
     actorId: string,
@@ -178,7 +182,7 @@ export class ResourcesService {
     return view;
   }
 
-  /** Un location must belong to this business and be active. */
+  /** Una sede debe pertenecer a este negocio y estar activa. */
   private async assertLocation(manager: EntityManager, tenantId: string, locationId: string): Promise<void> {
     const location = await manager.findOne(Location, { where: { id: locationId, tenantId, active: true } });
     if (!location) throw new DomainError('LOCATION_NOT_FOUND', 'That location does not exist or is inactive', 422);

@@ -1,9 +1,9 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Locations (sedes). Un business can have several, each with its own time zone.
- * Un resource belongs to uno location; its zone is its own override, else its
- * location's, else el business's.
+ * Sedes. Un negocio puede tener varias, cada una con su propia zona horaria.
+ * Un recurso pertenece a una sede; su zona es la propia si la tiene, si no la de su
+ * sede, y si no la del negocio.
  */
 export class Locations1796000000010 implements MigrationInterface {
   name = 'Locations1796000000010';

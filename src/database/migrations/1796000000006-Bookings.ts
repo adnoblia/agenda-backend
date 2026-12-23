@@ -1,12 +1,12 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Reservations and their history.
+ * Reservas y su historial.
  *
- * El double-booking guarantee lives here: an EXCLUDE constraint refuses two
- * active bookings whose blocked periods (service plus buffers) overlap on el
- * same resource. Concurrent requests cannot both succeed, whatever el
- * application checked un moment before.
+ * La garantía contra reservas dobles vive aquí: una restricción EXCLUDE rechaza dos
+ * reservas activas cuyos periodos bloqueados (servicio más márgenes) se solapan en el
+ * mismo recurso. Dos solicitudes simultáneas no pueden tener éxito ambas, sin importar
+ * lo que la aplicación haya verificado un momento antes.
  */
 export class Bookings1796000000006 implements MigrationInterface {
   name = 'Bookings1796000000006';
@@ -61,7 +61,7 @@ export class Bookings1796000000006 implements MigrationInterface {
       `CREATE INDEX bookings_customer_idx ON bookings (customer_id, status)`,
     );
 
-    // Every status change, with who made it. Append-only, like el audit trail.
+    // Cada cambio de estado, con quién lo hizo. Solo se agregan filas, como en la auditoría.
     await queryRunner.query(`
       CREATE TABLE booking_events (
         id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

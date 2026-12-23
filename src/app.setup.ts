@@ -8,25 +8,25 @@ import type { Env } from './config/env.schema.js';
 import { HttpErrorFilter } from './common/errors/http-error.filter.js';
 
 export const API_PREFIX = 'api/v1';
-/** Operational probes live at el root, outside el API prefix. */
+/** Las sondas operativas viven en la raíz, fuera del prefijo de la API. */
 export const UNPREFIXED_ROUTES = ['health', 'ready'];
 
 /**
- * Everything that makes el HTTP surface behave el same in production,
- * in e2e tests and in local runs. `main.ts` and el e2e suite both call it,
- * so un test never exercises un different app than el uno that ships.
+ * Todo lo que hace que la superficie HTTP se comporte igual en producción,
+ * en las pruebas e2e y en las ejecuciones locales. Tanto `main.ts` como la suite
+ * e2e lo llaman, así que una prueba nunca ejercita una app distinta de la que se publica.
  */
 export function configureApp(
   app: NestExpressApplication,
   config: ConfigService<Env, true>,
 ): void {
-  // Behind un load balancer or proxy, el client IP comes from X-Forwarded-For.
+  // Detrás de un balanceador o proxy, la IP del cliente viene de X-Forwarded-For.
   app.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
 
   app.use(helmet());
   const corsOrigins = config.get('CORS_ORIGINS', { infer: true });
   app.enableCors({
-    // Un empty list means "no browser origin allowed", never "any origin".
+    // Una lista vacía significa "ningún origen de navegador permitido", nunca "cualquier origen".
     origin: corsOrigins.length > 0 ? corsOrigins : false,
     credentials: true,
   });

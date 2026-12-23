@@ -57,4 +57,12 @@ describe('validateEnv', () => {
       /NODE_ENV/,
     );
   });
+
+  it('reads the platform admins from a comma list, in lower case, and defaults to nobody', () => {
+    expect(validateEnv(valid).PLATFORM_ADMIN_EMAILS).toEqual([]);
+    expect(validateEnv({ ...valid, PLATFORM_ADMIN_EMAILS: ' Ana@Example.com, dueno@example.com ' }).PLATFORM_ADMIN_EMAILS).toEqual([
+      'ana@example.com',
+      'dueno@example.com',
+    ]);
+  });
 });

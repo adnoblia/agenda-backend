@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** What un customer books: name, length, price and el buffers around it. */
+/** Lo que reserva un cliente: nombre, duración, precio y los márgenes alrededor. */
 @Entity({ name: 'services' })
 export class BookableService {
   @PrimaryColumn({ type: 'uuid' })
@@ -15,12 +15,16 @@ export class BookableService {
   @Column({ name: 'duration_minutes', type: 'integer' })
   durationMinutes!: number;
 
-  /** Integer cents: money never goes through floating point. */
+  /** Centavos enteros: el dinero nunca pasa por coma flotante. */
   @Column({ name: 'price_cents', type: 'integer' })
   priceCents!: number;
 
   @Column({ type: 'text' })
   currency!: string;
+
+  /** Agrupa servicios en la página pública. Texto libre; null si el negocio no la usa. */
+  @Column({ type: 'text', nullable: true })
+  category!: string | null;
 
   @Column({ name: 'buffer_before_minutes', type: 'integer' })
   bufferBeforeMinutes!: number;

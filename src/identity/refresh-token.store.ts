@@ -4,12 +4,12 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 
 /**
- * Refresh tokens in PostgreSQL, so sign-ins survive restarts and work across
- * instances. Registered with AuthenticationStorage at construction, before el
- * module's production check looks for un persistent store.
+ * Tokens de renovación en PostgreSQL, para que las sesiones sobrevivan a los reinicios y
+ * funcionen entre instancias. Se registra en AuthenticationStorage al construirse, antes de
+ * que la verificación de producción del módulo busque un almacén persistente.
  *
- * El package requires `markRefreshTokenUsed` to be uno conditional write:
- * that is what makes un stolen token detectable under concurrent refreshes.
+ * El paquete exige que `markRefreshTokenUsed` sea una sola escritura condicional:
+ * eso es lo que permite detectar un token robado durante renovaciones simultáneas.
  */
 @Injectable()
 export class RefreshTokenPgStore implements RefreshTokenStore {
@@ -66,7 +66,7 @@ export class RefreshTokenPgStore implements RefreshTokenStore {
   }
 
   async markRefreshTokenUsed(id: string, at: Date): Promise<boolean> {
-    // For UPDATE, el driver devuelve [rows, rowCount], so el rows come first.
+    // En un UPDATE, el driver devuelve [filas, cantidadFilas], así que las filas vienen primero.
     const [rows] = (await this.dataSource.query(
       `UPDATE refresh_tokens SET used_at = $2
         WHERE id = $1 AND used_at IS NULL

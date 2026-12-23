@@ -4,9 +4,9 @@ import type { BookingStatus } from './booking-state.js';
 export type BookingSource = 'public' | 'staff';
 
 /**
- * Un reservation. El occupied period (appointment plus buffers) is un tstzrange
- * column el application never maps: it is written with SQL so el exclusion
- * constraint sees it exactly.
+ * Una reserva. El periodo ocupado (cita más márgenes) es una columna tstzrange
+ * que la aplicación nunca mapea: se escribe con SQL para que la restricción de
+ * exclusión la vea exactamente.
  */
 @Entity({ name: 'bookings' })
 export class Booking {
@@ -70,7 +70,7 @@ export class Booking {
   @Column({ name: 'idempotency_key', type: 'text', nullable: true })
   idempotencyKey!: string | null;
 
-  /** SHA-256 of el token that lets an anonymous client manage this booking. Never returned. */
+  /** SHA-256 del token que permite a un cliente anónimo gestionar esta reserva. Nunca se devuelve. */
   @Column({ name: 'manage_token_hash', type: 'text', nullable: true, select: false })
   manageTokenHash!: string | null;
 

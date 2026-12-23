@@ -16,7 +16,7 @@ describe('Locations (sedes) and their time zones (e2e)', () => {
 
   const api = () => request(app.getHttpServer());
 
-  /** A business in Buenos Aires, with a service and two locations: Madrid and Buenos Aires. */
+  /** Un negocio en Buenos Aires, con un servicio y dos sedes: Madrid y Buenos Aires. */
   async function setUp(owner: Session) {
     const suffix = uniqueSuffix();
     const created = await api()
@@ -52,7 +52,7 @@ describe('Locations (sedes) and their time zones (e2e)', () => {
     };
   }
 
-  /** A resource working 09:00-10:00 on Mondays, in the given location, offering the service. */
+  /** Un recurso que trabaja de 09:00 a 10:00 los lunes, en la sede dada, y ofrece el servicio. */
   async function resourceIn(
     owner: Session,
     s: { tenantId: string; ownerMembershipId: string; serviceId: string },
@@ -88,7 +88,7 @@ describe('Locations (sedes) and their time zones (e2e)', () => {
     expect(res.body.slots[0]).toMatchObject({
       timezone: 'Europe/Madrid',
       localTime: '09:00',
-      // 09:00 in Madrid (UTC+1 in January) is 08:00 UTC.
+      // Las 09:00 en Madrid (UTC+1 en enero) son las 08:00 UTC.
       startsAt: '2027-01-04T08:00:00.000Z',
     });
   });
@@ -182,5 +182,82 @@ describe('Locations (sedes) and their time zones (e2e)', () => {
       em.query(`SELECT count(*)::int AS n FROM locations WHERE tenant_id = $1`, [s.tenantId]),
     );
     expect(rows[0].n).toBe(2);
+  });
+
+  describe('empleados por sede', () => {
+    async function roleIdNamed(owner: Session, tenantId: string, name: string): Promise<string> {
+      const roles = await api().get(`/api/v1/tenants/${tenantId}/roles`).set(bearer(owner)).expect(200);
+      return roles.body.find((r: { name: string }) => r.name === name).id as string;
+    }
+
+    it('places an employee in a location when inviting, and lists it with the services of the role', async () => {
+      const owner = await signUp(app, 'loc-staff-owner');
+      const s = await setUp(owner);
+      const empleado = await roleIdNamed(owner, s.tenantId, 'Empleado');
+      const person = await signUp(app, 'loc-staff-person');
+
+      const invited = await api()
+        .post(`/api/v1/tenants/${s.tenantId}/staff`)
+        .set(bearer(owner))
+        .send({ email: person.user.email, roleId: empleado, locationId: s.madridId })
+        .expect(201);
+      expect(invited.body).toMatchObject({ locationId: s.madridId, serviceIds: [] });
+
+      const agendas = await api().get(`/api/v1/tenants/${s.tenantId}/resources`).set(bearer(owner)).expect(200);
+      expect(agendas.body.find((r: { membershipId: string }) => r.membershipId === invited.body.id)).toMatchObject({
+        type: 'staff',
+        locationId: s.madridId,
+      });
+    });
+
+    it('moves an employee to another location, and refuses a location that does not exist', async () => {
+      const owner = await signUp(app, 'loc-move-owner');
+      const s = await setUp(owner);
+      const empleado = await roleIdNamed(owner, s.tenantId, 'Empleado');
+      const person = await signUp(app, 'loc-move-person');
+      const invited = await api()
+        .post(`/api/v1/tenants/${s.tenantId}/staff`)
+        .set(bearer(owner))
+        .send({ email: person.user.email, roleId: empleado, locationId: s.madridId })
+        .expect(201);
+
+      const moved = await api()
+        .patch(`/api/v1/tenants/${s.tenantId}/staff/${invited.body.id}`)
+        .set(bearer(owner))
+        .send({ locationId: s.bairesId })
+        .expect(200);
+      expect(moved.body.locationId).toBe(s.bairesId);
+
+      await api()
+        .patch(`/api/v1/tenants/${s.tenantId}/staff/${invited.body.id}`)
+        .set(bearer(owner))
+        .send({ locationId: '00000000-0000-4000-8000-000000000000' })
+        .expect(422);
+
+      const removed = await api()
+        .patch(`/api/v1/tenants/${s.tenantId}/staff/${invited.body.id}`)
+        .set(bearer(owner))
+        .send({ locationId: null })
+        .expect(200);
+      expect(removed.body.locationId).toBeNull();
+    });
+
+    it('lists the services of an employee\'s position', async () => {
+      const owner = await signUp(app, 'loc-services-owner');
+      const s = await setUp(owner);
+      const role = await api()
+        .post(`/api/v1/tenants/${s.tenantId}/roles`)
+        .set(bearer(owner))
+        .send({ name: 'Consultor', permissions: [], serviceIds: [s.serviceId] })
+        .expect(201);
+      const person = await signUp(app, 'loc-services-person');
+      const invited = await api()
+        .post(`/api/v1/tenants/${s.tenantId}/staff`)
+        .set(bearer(owner))
+        .send({ email: person.user.email, roleId: role.body.id })
+        .expect(201);
+      expect(invited.body.serviceIds).toEqual([s.serviceId]);
+      expect(invited.body.locationId).toBeNull();
+    });
   });
 });

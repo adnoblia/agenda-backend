@@ -11,6 +11,11 @@ import { User } from '../identity/user.entity.js';
 import { Tenant } from '../tenants/tenant.entity.js';
 import { In, Not } from 'typeorm';
 import type { InviteStaff, UpdateStaff } from './staff.schemas.js';
+import { syncMembership } from '../roles/role-services.sync.js';
+import { RoleService } from '../roles/role-service.entity.js';
+import { Resource } from '../resources/resource.entity.js';
+import { Location } from '../locations/location.entity.js';
+import type { EntityManager } from 'typeorm';
 
 export interface MemberView {
   id: string;
@@ -21,6 +26,10 @@ export interface MemberView {
   roleName: string;
   jobTitle: string | null;
   status: MembershipStatus;
+  /** Sede de la agenda de la persona; null si no tiene sede. */
+  locationId: string | null;
+  /** Servicios que hace por su puesto. */
+  serviceIds: string[];
 }
 
 export interface MyMembershipView {
@@ -31,6 +40,8 @@ export interface MyMembershipView {
   tenantStatus: string;
   jobTitle: string | null;
   status: MembershipStatus;
+  /** Permisos de su puesto. El dueño tiene todos; quien no está activo no tiene ninguno. */
+  permissions: string[];
 }
 
 @Injectable()
@@ -41,14 +52,30 @@ export class StaffService {
   ) {}
 
   async list(tenantId: string): Promise<MemberView[]> {
-    const memberships = await this.db.withTenant(tenantId, (manager) =>
-      manager.find(Membership, {
+    const { memberships, agendas, links } = await this.db.withTenant(tenantId, async (manager) => {
+      const memberships = await manager.find(Membership, {
         where: { tenantId },
         relations: { role: true },
         order: { createdAt: 'ASC' },
-      }),
-    );
+      });
+      const agendas = memberships.length
+        ? await manager.find(Resource, {
+            where: { tenantId, type: 'staff', membershipId: In(memberships.map((m) => m.id)) },
+          })
+        : [];
+      const roleIds = [...new Set(memberships.map((m) => m.roleId))];
+      const links = roleIds.length
+        ? await manager.find(RoleService, { where: { tenantId, roleId: In(roleIds) } })
+        : [];
+      return { memberships, agendas, links };
+    });
     const users = await this.usersById(memberships.map((m) => m.userId));
+
+    const locationByMembership = new Map(agendas.map((a) => [a.membershipId, a.locationId]));
+    const servicesByRole = new Map<string, string[]>();
+    for (const link of links) {
+      servicesByRole.set(link.roleId, [...(servicesByRole.get(link.roleId) ?? []), link.serviceId]);
+    }
 
     return memberships.map((m) => {
       const user = users.get(m.userId);
@@ -61,13 +88,15 @@ export class StaffService {
         roleName: m.role.name,
         jobTitle: m.jobTitle,
         status: m.status,
+        locationId: locationByMembership.get(m.id) ?? null,
+        serviceIds: servicesByRole.get(m.roleId) ?? [],
       };
     });
   }
 
   /**
-   * Adds an existing account to el business as `invited`. El person joins
-   * only when they accept, so an owner cannot attach someone without consent.
+   * Agrega una cuenta existente al negocio como `invited`. La persona se une
+   * solo cuando acepta, así un propietario no puede vincular a alguien sin su consentimiento.
    */
   async invite(tenantId: string, actorId: string, input: InviteStaff): Promise<MemberView> {
     const user = await this.db.global((manager) =>
@@ -96,13 +125,21 @@ export class StaffService {
           jobTitle: input.jobTitle ?? null,
           status: 'invited',
         });
+        if (input.locationId) {
+          await this.assignLocation(manager, tenantId, id, user.name || user.email, input.locationId);
+        }
         await this.audit.record(manager, {
           tenantId,
           actorUserId: actorId,
           entity: 'membership',
           entityId: id,
           action: 'create',
-          diff: { email: input.email, roleId: input.roleId, jobTitle: input.jobTitle ?? null },
+          diff: {
+            email: input.email,
+            roleId: input.roleId,
+            jobTitle: input.jobTitle ?? null,
+            locationId: input.locationId ?? null,
+          },
         });
       }, actorId);
     } catch (error) {
@@ -128,6 +165,7 @@ export class StaffService {
         relations: { role: true },
       });
       if (!current) throw new NotFoundException('Membership not found');
+      const owner = (await this.usersById([current.userId])).get(current.userId);
 
       if (input.roleId !== undefined && input.roleId !== current.roleId) {
         const role = await manager.findOne(Role, { where: { id: input.roleId, tenantId } });
@@ -161,6 +199,18 @@ export class StaffService {
       if (input.status !== undefined) changes.status = input.status;
       if (Object.keys(changes).length > 0) {
         await manager.update(Membership, { id: membershipId, tenantId }, changes);
+        if (changes.roleId !== undefined) await syncMembership(manager, tenantId, membershipId);
+      }
+      if (input.locationId !== undefined) {
+        await this.assignLocation(
+          manager,
+          tenantId,
+          membershipId,
+          owner?.name || owner?.email || 'Agenda',
+          input.locationId,
+        );
+      }
+      if (Object.keys(input).length > 0) {
         await this.audit.record(manager, {
           tenantId,
           actorUserId: actorId,
@@ -177,7 +227,7 @@ export class StaffService {
     return member;
   }
 
-  /** Every membership of el signed-in user, invitations included. */
+  /** Todas las membresías del usuario con sesión iniciada, invitaciones incluidas. */
   async myMemberships(userId: string): Promise<MyMembershipView[]> {
     const memberships = await this.db.withUser(userId, (manager) =>
       manager.find(Membership, { where: { userId } }),
@@ -188,8 +238,9 @@ export class StaffService {
       manager.find(Tenant, { where: { id: In(memberships.map((m) => m.tenantId)) } }),
     );
     const byId = new Map(tenants.map((t) => [t.id, t]));
+    const permissions = await this.permissionsOf(memberships);
 
-    return memberships.map((m) => {
+    return memberships.map((m, i) => {
       const tenant = byId.get(m.tenantId);
       return {
         id: m.id,
@@ -199,11 +250,28 @@ export class StaffService {
         tenantStatus: tenant?.status ?? 'deleted',
         jobTitle: m.jobTitle,
         status: m.status,
+        permissions: permissions[i]!,
       };
     });
   }
 
-  /** Accepts an invitation addressed to `userId`. Other people's invitations are not found. */
+  /** Permisos del rol de cada membresía. Los roles tienen RLS, así que se leen dentro de cada negocio. */
+  private async permissionsOf(memberships: Membership[]): Promise<string[][]> {
+    const result: string[][] = [];
+    for (const m of memberships) {
+      if (m.status !== 'active') {
+        result.push([]);
+        continue;
+      }
+      const role = await this.db.withTenant(m.tenantId, (manager) =>
+        manager.findOne(Role, { where: { id: m.roleId, tenantId: m.tenantId }, select: { permissions: true } }),
+      );
+      result.push(role?.permissions ?? []);
+    }
+    return result;
+  }
+
+  /** Acepta una invitación dirigida a `userId`. Las invitaciones de otras personas no se encuentran. */
   async accept(userId: string, membershipId: string): Promise<MyMembershipView> {
     const invitation = await this.db.withUser(userId, (manager) =>
       manager.findOne(Membership, {
@@ -236,6 +304,43 @@ export class StaffService {
     const accepted = mine.find((m) => m.id === membershipId);
     if (!accepted) throw new NotFoundException('Invitation not found');
     return accepted;
+  }
+
+  /**
+   * Pone la agenda de la persona en una sede (o la quita con null). Si la persona aún no tiene
+   * agenda, se crea una: la sede necesita un recurso que la represente. Los servicios de su
+   * puesto se sincronizan en la misma transacción.
+   */
+  private async assignLocation(
+    manager: EntityManager,
+    tenantId: string,
+    membershipId: string,
+    label: string,
+    locationId: string | null,
+  ): Promise<void> {
+    if (locationId !== null) {
+      const location = await manager.findOne(Location, { where: { id: locationId, tenantId, active: true } });
+      if (!location) throw new DomainError('LOCATION_NOT_FOUND', 'That location does not exist or is inactive', 422);
+    }
+
+    const agenda = await manager.findOne(Resource, { where: { tenantId, membershipId, type: 'staff' } });
+    if (agenda) {
+      await manager.update(Resource, { id: agenda.id, tenantId }, { locationId });
+    } else if (locationId !== null) {
+      await manager.insert(Resource, {
+        id: randomUUID(),
+        tenantId,
+        type: 'staff',
+        name: label,
+        membershipId,
+        locationId,
+        acceptsBookings: true,
+        active: true,
+        timezone: null,
+        color: null,
+      });
+    }
+    await syncMembership(manager, tenantId, membershipId);
   }
 
   private async usersById(ids: string[]): Promise<Map<string, User>> {

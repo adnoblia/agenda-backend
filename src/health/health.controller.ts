@@ -8,7 +8,7 @@ import {
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
 
-/** Los sondeos se llaman sin credenciales desde la plataforma. */
+/** La plataforma llama a las sondas sin credenciales. */
 @Public()
 @SkipThrottle()
 @Controller()
@@ -18,14 +18,14 @@ export class HealthController {
     private readonly db: TypeOrmHealthIndicator,
   ) {}
 
-  /** Vigencia: el proceso está en marcha. Nunca toca la base de datos. */
+  /** Vida: el proceso está en marcha. Nunca toca la base de datos. */
   @Get('health')
   @HealthCheck()
   live(): Promise<HealthCheckResult> {
     return this.health.check([]);
   }
 
-  /** Disponibilidad: la instancia puede servir tráfico. */
+  /** Preparación: la instancia puede atender tráfico. */
   @Get('ready')
   @HealthCheck()
   ready(): Promise<HealthCheckResult> {

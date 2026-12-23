@@ -5,5 +5,6 @@ import { TenantsService } from './tenants.service.js';
 @Module({
   controllers: [TenantsController],
   providers: [TenantsService],
+  exports: [TenantsService],
 })
 export class TenantsModule {}

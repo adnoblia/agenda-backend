@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Response shapes published in el OpenAPI document. Each mirrors el view its
- * service devuelve; keep el two in step when un view changes.
+ * Formas de respuesta publicadas en el documento OpenAPI. Cada una refleja la vista
+ * que devuelve su servicio; mantén ambas sincronizadas cuando cambie una vista.
  */
 const uuid = z.uuid();
 const instant = z.iso.datetime();
@@ -34,11 +34,13 @@ export const MyMembershipSchema = z.object({
   tenantStatus: z.enum(['active', 'suspended', 'deleted']),
   jobTitle: nullableText,
   status: z.enum(['invited', 'active', 'disabled']),
+  permissions: z.array(z.string()).describe('Permisos de su puesto; vacío si la membresía no está activa.'),
 });
 
 export const MeSchema = z.object({
   user: PublicUserSchema,
   memberships: z.array(MyMembershipSchema),
+  isPlatformAdmin: z.boolean().describe('Solo true para quien administra la plataforma (PLATFORM_ADMIN_EMAILS).'),
 });
 
 export const TenantSchema = z.object({
@@ -57,9 +59,14 @@ export const SettingsSchema = z.object({
   cancelFreeUntilHours: z.number().int(),
   rescheduleFreeUntilHours: z.number().int(),
   maxActiveBookingsPerCustomer: z.number().int(),
-  autoConfirm: z.boolean(),
+  autoConfirm: z.boolean().describe('Si false, cada reserva espera la confirmación de la empresa.'),
   holdMinutes: z.number().int(),
   slotGranularityMinutes: z.number().int(),
+  requireCustomerPhone: z.boolean().describe('Si true, la reserva exige el WhatsApp del cliente.'),
+  paymentHolder: nullableText.describe('Titular de la cuenta para transferencias.'),
+  paymentAccount: nullableText,
+  paymentAlias: nullableText,
+  whatsappPhone: z.string().nullable().describe('WhatsApp de la empresa en E.164, donde el cliente envía el comprobante.'),
 });
 
 export const MemberSchema = z.object({
@@ -71,13 +78,50 @@ export const MemberSchema = z.object({
   roleName: z.string(),
   jobTitle: nullableText,
   status: z.enum(['invited', 'active', 'disabled']),
+  locationId: uuid.nullable().describe('Sede de la agenda de la persona; null si no tiene sede.'),
+  serviceIds: z.array(uuid).describe('Servicios que hace por su puesto.'),
+});
+
+export const AdminTenantSchema = z.object({
+  id: uuid,
+  slug: z.string(),
+  name: z.string(),
+  status: z.enum(['active', 'suspended', 'deleted']),
+  timezone: z.string(),
+  locations: z.number().int(),
+  members: z.number().int(),
+});
+
+export const AdminTenantDetailSchema = AdminTenantSchema.extend({
+  sedes: z.array(
+    z.object({ id: uuid, name: z.string(), timezone: z.string(), active: z.boolean(), suspended: z.boolean() }),
+  ),
+  personas: z.array(
+    z.object({
+      membershipId: uuid,
+      userId: uuid,
+      name: z.string(),
+      email: z.string(),
+      role: z.string(),
+      status: z.enum(['invited', 'active', 'disabled']),
+    }),
+  ),
+});
+
+export const AdminUserSchema = z.object({
+  id: uuid,
+  email: z.string(),
+  name: z.string(),
+  disabled: z.boolean(),
+  createdAt: instant,
 });
 
 export const RoleSchema = z.object({
   id: uuid,
   name: z.string(),
-  permissions: z.array(permission),
-  system: z.boolean().describe('Seeded roles (Owner, Admin, ...) cannot be deleted; Owner cannot be edited.'),
+  permissions: z.array(permission).describe('Owner has all of them. Other roles can only have bookings.read.own and bookings.confirm.own.'),
+  serviceIds: z.array(uuid).describe('Services this role performs. Its people are linked to them automatically.'),
+  system: z.boolean().describe('Seeded roles (Owner, Employee) cannot be deleted; Owner cannot be edited.'),
 });
 
 export const ResourceSchema = z.object({
@@ -102,6 +146,7 @@ export const ResourceSchema = z.object({
 export const ServiceSchema = z.object({
   id: uuid,
   name: z.string(),
+  category: z.string().nullable(),
   durationMinutes: z.number().int(),
   priceCents: z.number().int().describe('Integer cents. 1250000 = 12.500,00 ARS.'),
   currency: z.string(),
@@ -150,14 +195,23 @@ export const PublicCatalogSchema = z.object({
     timezone: z.string(),
     currency: z.string(),
     locale: z.string(),
+    requireCustomerPhone: z.boolean(),
+    payment: z.object({
+      holder: nullableText,
+      account: nullableText,
+      alias: nullableText,
+      whatsappPhone: nullableText,
+    }),
   }),
   services: z.array(
     z.object({
       id: uuid,
       name: z.string(),
+      category: nullableText,
       durationMinutes: z.number().int(),
       priceCents: z.number().int(),
       currency: z.string(),
+      requiresPayment: z.boolean().describe('Si true, la reserva queda pendiente hasta que llegue el comprobante de pago.'),
     }),
   ),
   resources: z.array(
@@ -190,6 +244,11 @@ export const BookingSchema = z.object({
   serviceId: uuid,
   customerId: uuid,
   customerName: nullableText,
+  customerPhone: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('WhatsApp del cliente. Solo lo ven quienes gestionan o confirman la reserva.'),
   startsAt: instant,
   endsAt: instant,
   holdExpiresAt: instant.nullable(),
@@ -239,7 +298,7 @@ export const MetricsSchema = z.object({
   ),
 });
 
-/** Every named response shape, published once under components/schemas. */
+/** Cada forma de respuesta con nombre, publicada una sola vez en components/schemas. */
 export const RESPONSE_SCHEMAS = {
   ApiError: ApiErrorSchema,
   PublicUser: PublicUserSchema,
@@ -250,6 +309,9 @@ export const RESPONSE_SCHEMAS = {
   Tenant: TenantSchema,
   Settings: SettingsSchema,
   Member: MemberSchema,
+  AdminTenant: AdminTenantSchema,
+  AdminTenantDetail: AdminTenantDetailSchema,
+  AdminUser: AdminUserSchema,
   Role: RoleSchema,
   Resource: ResourceSchema,
   Service: ServiceSchema,

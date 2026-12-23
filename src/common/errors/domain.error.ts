@@ -1,9 +1,9 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /**
- * Un business rule was violated (slot taken, cancellation window closed, ...).
- * `errorCode` is un stable, machine-readable identifier clients can branch on;
- * `message` is for humans and may change.
+ * Se violó una regla de negocio (horario ocupado, ventana de cancelación cerrada, ...).
+ * `errorCode` es un identificador estable y legible por máquina con el que los clientes
+ * pueden decidir; `message` es para personas y puede cambiar.
  */
 export class DomainError extends HttpException {
   constructor(

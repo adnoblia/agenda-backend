@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { RedisThrottlerStorage } from '../src/throttling/redis-throttler.storage.js';
 
 /**
- * The counter in Redis: it counts, blocks once the limit is passed, and frees
- * the client when its window ends. Against the real Redis of the test environment.
+ * El contador en Redis: cuenta, bloquea cuando se supera el límite y libera
+ * al cliente cuando termina su ventana. Contra el Redis real del entorno de pruebas.
  */
 describe('Rate-limit storage in Redis (e2e)', () => {
   let storage: RedisThrottlerStorage;

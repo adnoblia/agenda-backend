@@ -4,10 +4,12 @@ import { DatabaseContext } from '../database/database-context.js';
 import { AuditService } from '../audit/audit.service.js';
 import { BookableService } from './bookable-service.entity.js';
 import type { CreateService, UpdateService } from './services.schemas.js';
+import { assertPaymentReady } from '../tenants/payment-details.js';
 
 export interface ServiceView {
   id: string;
   name: string;
+  category: string | null;
   durationMinutes: number;
   priceCents: number;
   currency: string;
@@ -21,6 +23,7 @@ function toView(service: BookableService): ServiceView {
   return {
     id: service.id,
     name: service.name,
+    category: service.category,
     durationMinutes: service.durationMinutes,
     priceCents: service.priceCents,
     currency: service.currency,
@@ -53,6 +56,7 @@ export class ServicesService {
     await this.db.withTenant(
       tenantId,
       async (manager) => {
+        if (input.requiresPayment) await assertPaymentReady(manager, tenantId);
         await manager.insert(BookableService, { id, tenantId, ...input });
         await this.audit.record(manager, {
           tenantId,
@@ -77,6 +81,7 @@ export class ServicesService {
     await this.db.withTenant(
       tenantId,
       async (manager) => {
+        if (input.requiresPayment) await assertPaymentReady(manager, tenantId);
         const result = await manager.update(BookableService, { id: serviceId, tenantId }, input);
         if (result.affected !== 1) throw new NotFoundException('Service not found');
         await this.audit.record(manager, {

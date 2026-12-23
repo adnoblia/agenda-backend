@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } fro
 
 export type ResourceType = 'staff' | 'room' | 'court' | 'equipment';
 
-/** Anything that can be booked: un person's agenda, un room, un court, un machine. */
+/** Todo lo que se puede reservar: la agenda de una persona, una sala, una cancha, una máquina. */
 @Entity({ name: 'resources' })
 export class Resource {
   @PrimaryColumn({ type: 'uuid' })
@@ -17,11 +17,11 @@ export class Resource {
   @Column({ type: 'text' })
   name!: string;
 
-  /** El location this resource works in. Its zone applies unless el resource sets its own. */
+  /** La sede en la que trabaja este recurso. Se aplica su zona salvo que el recurso fije la suya. */
   @Column({ name: 'location_id', type: 'uuid', nullable: true })
   locationId!: string | null;
 
-  /** El membership whose agenda this is (staff resources only). */
+  /** La membresía a la que pertenece esta agenda (solo recursos de personal). */
   @Column({ name: 'membership_id', type: 'uuid', nullable: true })
   membershipId!: string | null;
 

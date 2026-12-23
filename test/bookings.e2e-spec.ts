@@ -4,7 +4,7 @@ import { DatabaseContext } from '../src/database/database-context.js';
 import { createTestApp, bearer, signUp, uniqueSuffix, type Session } from './support/create-app.js';
 import { addStaff, type Business } from './support/fixtures.js';
 
-const START = '2027-01-04T09:00:00-03:00'; // Monday, Buenos Aires
+const START = '2027-01-04T09:00:00-03:00'; // Lunes, Buenos Aires
 
 describe('Bookings (e2e)', () => {
   let app: NestExpressApplication;
@@ -19,7 +19,7 @@ describe('Bookings (e2e)', () => {
 
   const api = () => request(app.getHttpServer());
 
-  /** A business with one staff resource (Mondays 09:00-18:00) offering one 30-minute service. */
+  /** Un negocio con un recurso de personal (lunes de 09:00 a 18:00) que ofrece un servicio de 30 minutos. */
   async function setUp(owner: Session, settings: Record<string, number | boolean> = {}) {
     const suffix = uniqueSuffix();
     const created = await api()
@@ -113,7 +113,7 @@ describe('Bookings (e2e)', () => {
       const s = await setUp(owner);
       const hold = await api().post(publicPath(s.slug)).send(holdBody(s.serviceId, s.resourceId)).expect(201);
 
-      // Age the hold past its timer, as if the client waited too long.
+      // Se envejece la retención más allá de su temporizador, como si el cliente hubiera esperado demasiado.
       await app.get(DatabaseContext).withTenant(s.business.tenantId, (em) =>
         em.query(`UPDATE bookings SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [
           hold.body.booking.id,
@@ -126,7 +126,7 @@ describe('Bookings (e2e)', () => {
         .expect(422)
         .expect((res) => expect(res.body.errorCode).toBe('HOLD_EXPIRED'));
 
-      // The same slot can be held again now.
+      // El mismo horario se puede volver a retener ahora.
       await api().post(publicPath(s.slug)).send(holdBody(s.serviceId, s.resourceId)).expect(201);
     });
 
@@ -164,7 +164,7 @@ describe('Bookings (e2e)', () => {
       const hold = await api().post(publicPath(s.slug)).send(holdBody(s.serviceId, s.resourceId)).expect(201);
       const db = app.get(DatabaseContext);
 
-      // Insert a conflicting row directly, skipping every rule in the service.
+      // Se inserta directamente una fila en conflicto, saltándose todas las reglas del servicio.
       await expect(
         db.withTenant(s.business.tenantId, (em) =>
           em.query(
@@ -204,7 +204,7 @@ describe('Bookings (e2e)', () => {
         .send({ reason: 'no puedo ir' })
         .expect(200);
 
-      // A business that closes cancellations a year ahead: the same booking is now too late.
+      // Un negocio que cierra las cancelaciones con un año de anticipación: la misma reserva ya es tardía.
       const closed = await setUp(owner, { cancelFreeUntilHours: 8760 });
       const late = await api().post(publicPath(closed.slug)).send(holdBody(closed.serviceId, closed.resourceId)).expect(201);
       await api()
@@ -233,9 +233,9 @@ describe('Bookings (e2e)', () => {
       expect(moved.body.booking.rescheduledFromId).toBe(hold.body.booking.id);
       expect(moved.body.manageToken).toEqual(expect.any(String));
 
-      // The old 09:00 slot is free again.
+      // El horario anterior de las 09:00 vuelve a estar libre.
       await api().post(publicPath(s.slug)).send(holdBody(s.serviceId, s.resourceId, START)).expect(201);
-      // The new 11:00 slot is taken.
+      // El nuevo horario de las 11:00 está ocupado.
       await api()
         .post(publicPath(s.slug))
         .send(holdBody(s.serviceId, s.resourceId, '2027-01-04T11:00:00-03:00'))
@@ -339,13 +339,13 @@ describe('Bookings (e2e)', () => {
         .expect((res) => expect(res.body.errorCode).toBe('INVALID_TRANSITION'));
     });
 
-    it('lets a professional manage only their own agenda', async () => {
+    it('lets an employee see only their own agenda, and never book or change it', async () => {
       const owner = await signUp(app, 'scope-owner');
       const s = await setUp(owner);
       const pro = await signUp(app, 'scope-pro');
-      const proMembership = await addStaff(app, owner, s.business, pro, 'Profesional');
+      const proMembership = await addStaff(app, owner, s.business, pro, 'Empleado');
 
-      // Give the professional their own agenda, with Monday hours.
+      // Se le da al profesional su propia agenda, con horario los lunes.
       const proResource = await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/resources`)
         .set(bearer(owner))
@@ -362,37 +362,49 @@ describe('Bookings (e2e)', () => {
         .send({ services: [{ serviceId: s.serviceId }] })
         .expect(200);
 
+      // El propietario carga una cita en la agenda del empleado y otra en la de un tercero.
       const ownBooking = await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
-        .set(bearer(pro))
+        .set(bearer(owner))
         .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: START, customer: { phone: '+5491155550100', name: 'Mía' } })
         .expect(201);
+      await api()
+        .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
+        .set(bearer(owner))
+        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:00:00-03:00', customer: { phone: '+5491155550100', name: 'Ajena' } })
+        .expect(201);
 
-      // Someone else's agenda: refused.
+      // El empleado no puede reservar, ni en su agenda ni en la de otro.
       await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/bookings`)
         .set(bearer(pro))
-        .send({ serviceId: s.serviceId, resourceId: s.resourceId, startsAt: '2027-01-04T15:00:00-03:00', customer: { phone: '+5491155550100', name: 'Ajena' } })
+        .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: '2027-01-04T11:00:00-03:00', customer: { phone: '+5491155550100', name: 'Nueva' } })
         .expect(403);
 
-      // Reads: only the own agenda shows up.
+      // Lecturas: solo aparece la propia agenda, y no puede cancelar lo que ve.
       const list = await api()
         .get(`/api/v1/tenants/${s.business.tenantId}/bookings?from=2027-01-04T00:00:00-03:00&to=2027-01-05T00:00:00-03:00`)
         .set(bearer(pro))
         .expect(200);
       expect(list.body.map((b: { id: string }) => b.id)).toEqual([ownBooking.body.id]);
+
+      await api()
+        .post(`/api/v1/tenants/${s.business.tenantId}/bookings/${ownBooking.body.id}/cancel`)
+        .set(bearer(pro))
+        .send({})
+        .expect(403);
     });
 
     it('answers 403 to a member whose role grants no booking permission', async () => {
       const owner = await signUp(app, 'read-owner');
       const s = await setUp(owner);
       const member = await signUp(app, 'read-none');
-      const membership = await addStaff(app, owner, s.business, member, 'Profesional');
+      const membership = await addStaff(app, owner, s.business, member, 'Empleado');
 
       const custom = await api()
         .post(`/api/v1/tenants/${s.business.tenantId}/roles`)
         .set(bearer(owner))
-        .send({ name: 'Solo clientes', permissions: ['customers.read'] })
+        .send({ name: 'Sin permisos', permissions: [] })
         .expect(201);
       await api()
         .patch(`/api/v1/tenants/${s.business.tenantId}/staff/${membership}`)

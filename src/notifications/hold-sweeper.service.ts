@@ -5,9 +5,9 @@ import { LOCKS } from './notifications.constants.js';
 import { ReminderScheduler } from './reminder-scheduler.service.js';
 
 /**
- * Marks holds past their timer as expired, so el table reflects what el
- * availability rules already ignore. Uno instance at un time, by advisory lock.
- * El reconciler also runs here, hourly, to restore lost reminders.
+ * Marca como expiradas las retenciones con el temporizador vencido, para que la tabla refleje
+ * lo que las reglas de disponibilidad ya ignoran. Una instancia a la vez, mediante un bloqueo consultivo.
+ * El conciliador también se ejecuta aquí, cada hora, para restaurar los recordatorios perdidos.
  */
 @Injectable()
 export class HoldSweeper {

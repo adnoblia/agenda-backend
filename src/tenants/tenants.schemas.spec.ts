@@ -35,3 +35,29 @@ describe('updateSettingsSchema', () => {
     expect(updateSettingsSchema.safeParse({ maxAdvanceDays: 366 }).success).toBe(false);
   });
 });
+
+describe('payment and reservation settings', () => {
+  it('normalizes the business WhatsApp to E.164', () => {
+    const parsed = updateSettingsSchema.parse({ whatsappPhone: '+54 11 5555-0100' });
+    expect(parsed.whatsappPhone).toBe('+541155550100');
+  });
+
+  it('turns an empty WhatsApp into null', () => {
+    expect(updateSettingsSchema.parse({ whatsappPhone: '' }).whatsappPhone).toBeNull();
+  });
+
+  it('rejects a WhatsApp without a country code', () => {
+    expect(updateSettingsSchema.safeParse({ whatsappPhone: '1155550100' }).success).toBe(false);
+  });
+
+  it('accepts the payment details and the phone rule as they are', () => {
+    const parsed = updateSettingsSchema.parse({
+      requireCustomerPhone: false,
+      paymentHolder: 'Ana Pérez',
+      paymentAccount: '0000003100012345678901',
+      paymentAlias: 'ana.peluqueria',
+    });
+    expect(parsed).toMatchObject({ requireCustomerPhone: false, paymentAlias: 'ana.peluqueria' });
+  });
+});
+

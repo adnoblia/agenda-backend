@@ -1,11 +1,12 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Outbox and notification trail, plus a "system" context for background workers.
+ * Outbox y registro de notificaciones, más un contexto de "sistema" para los procesos en segundo plano.
  *
- * Workers read and write across businesses (el outbox relay, el hold sweeper,
- * el reminder reconciler). They run with app.system = 'on'. Web requests never
- * set it, so for them el tenant policies behave exactly as before.
+ * Los procesos leen y escriben sobre varios negocios (el relay del outbox, el barredor de
+ * retenciones, el conciliador de recordatorios). Se ejecutan con app.system = 'on'. Las
+ * solicitudes web nunca lo fijan, así que para ellas las políticas por inquilino se comportan
+ * exactamente igual que antes.
  */
 export class Notifications1796000000008 implements MigrationInterface {
   name = 'Notifications1796000000008';
@@ -17,7 +18,7 @@ export class Notifications1796000000008 implements MigrationInterface {
         AS $$ SELECT coalesce(current_setting('app.system', true), '') = 'on' $$
     `);
 
-    // Background workers may act on any tenant's bookings; web requests may act on their own.
+    // Los procesos en segundo plano pueden actuar sobre las reservas de cualquier inquilino; las solicitudes web, sobre las suyas.
     await queryRunner.query(`DROP POLICY tenant_isolation ON bookings`);
     await queryRunner.query(`
       CREATE POLICY tenant_isolation ON bookings
@@ -30,7 +31,7 @@ export class Notifications1796000000008 implements MigrationInterface {
         WITH CHECK (tenant_id = app_tenant_id() OR app_system())
     `);
 
-    // Written in el same transaction as el change it announces; relayed to el queue afterwards.
+    // Se escribe en la misma transacción que el cambio que anuncia; después se retransmite a la cola.
     await queryRunner.query(`
       CREATE TABLE outbox_messages (
         id uuid PRIMARY KEY,
@@ -58,7 +59,7 @@ export class Notifications1796000000008 implements MigrationInterface {
         WITH CHECK (tenant_id = app_tenant_id() OR app_system())
     `);
 
-    // Uno row per message sent, keyed so un retried job never sends twice.
+    // Una fila por mensaje enviado, con una clave para que una tarea reintentada nunca envíe dos veces.
     await queryRunner.query(`
       CREATE TABLE notifications (
         id uuid PRIMARY KEY,

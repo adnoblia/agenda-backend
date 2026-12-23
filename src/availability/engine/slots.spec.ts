@@ -6,7 +6,7 @@ const MIN = 60_000;
 const ZONE = 'America/Argentina/Buenos_Aires';
 const ms = (iso: string) => DateTime.fromISO(iso, { setZone: true }).toMillis();
 
-/** Un fixed "now" far before el test days, so lead time never interferes unless un test sets it. */
+/** Un "ahora" fijo muy anterior a los días de prueba, para que la antelación mínima nunca interfiera salvo que una prueba la fije. */
 const NOW = ms('2026-12-01T00:00:00Z');
 
 function request(overrides: Partial<SlotRequest> = {}): SlotRequest {
@@ -33,7 +33,7 @@ function request(overrides: Partial<SlotRequest> = {}): SlotRequest {
   };
 }
 
-/** Opening hours on 2027-01-04 (Buenos Aires) between two whole hours. */
+/** Horario de atención el 2027-01-04 (Buenos Aires) entre dos horas en punto. */
 function openingFor(fromHour: number, toHour: number) {
   const day = startOfLocalDay('2027-01-04', ZONE);
   return expandWorkingHours(
@@ -50,7 +50,7 @@ const localTimes = (slots: { start: number }[], zone = ZONE) =>
 describe('findSlots', () => {
   it('splits an hour into grid starts that fit the service length', () => {
     const slots = findSlots(request());
-    // 30-minute service in un 09:00-10:00 window on un 15-minute grid.
+    // Servicio de 30 minutos en una ventana de 09:00 a 10:00 con una cuadrícula de 15 minutos.
     expect(localTimes(slots)).toEqual(['09:00', '09:15', '09:30']);
   });
 
@@ -60,14 +60,14 @@ describe('findSlots', () => {
   });
 
   it('keeps the busy periods (buffers included) free for others', () => {
-    // Un existing booking 09:00-09:45 already includes its 15-minute buffer.
+    // Una reserva existente de 09:00 a 09:45 ya incluye su margen de 15 minutos.
     const busy = [{ start: ms('2027-01-04T09:00:00-03:00'), end: ms('2027-01-04T09:45:00-03:00') }];
     const slots = findSlots(request({ busy, opening: openingFor(9, 11) }));
     expect(localTimes(slots)[0]).toBe('09:45');
   });
 
   it('requires the service\'s own preparation buffer to fall inside working hours', () => {
-    // 15 minutes of preparation before 09:00 would fall before el opening hours.
+    // 15 minutos de preparación antes de las 09:00 caerían fuera del horario de atención.
     const slots = findSlots(request({ bufferBeforeMinutes: 15, durationMinutes: 30 }));
     expect(localTimes(slots)).toEqual(['09:15', '09:30']);
   });
@@ -95,18 +95,18 @@ describe('findSlots', () => {
   it('honours the minimum lead time', () => {
     const now = ms('2027-01-04T08:00:00-03:00');
     const slots = findSlots(request({ now, minLeadMinutes: 120 }));
-    // Nothing before 10:00 is allowed, and el window ends at 10:00: no slots.
+    // No se permite nada antes de las 10:00, y la ventana termina a las 10:00: no hay horarios.
     expect(slots).toEqual([]);
   });
 
   it('honours the maximum advance window', () => {
     const slots = findSlots(request({ now: ms('2026-11-01T00:00:00-03:00'), maxAdvanceDays: 30 }));
-    // Monday 2027-01-04 is far beyond 30 days from 2026-11-01.
+    // El lunes 2027-01-04 está mucho más allá de 30 días desde el 2026-11-01.
     expect(slots).toEqual([]);
   });
 
   it('uses the grid of the local clock, not of UTC', () => {
-    // Un block 09:10-10:00 local: el first grid start is 09:15 local, not 09:10 or 09:00.
+    // Un bloque de 09:10 a 10:00 local: el primer inicio de la cuadrícula es 09:15 local, no 09:10 ni 09:00.
     const from = startOfLocalDay('2027-01-04', ZONE);
     const opening = expandWorkingHours(
       [{ weekday: 1, startMinute: 9 * 60 + 10, endMinute: 10 * 60 }],

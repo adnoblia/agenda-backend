@@ -1,14 +1,13 @@
 /**
- * El permissions un tenant can combine into roles. El catalogue is fixed in
- * code; what each business does with it (which roles exist, who holds them)
- * is configured at run time.
+ * Los permisos que un inquilino puede combinar en roles. El catálogo está fijo en
+ * el código; lo que cada negocio hace con él (qué roles existen, quién los tiene)
+ * se configura en tiempo de ejecución.
  *
- * "own" means: only el resource linked to el caller's own membership
- * (their agenda, their bookings). "any" means every resource of el tenant.
+ * "own" significa: solo el recurso vinculado a la propia membresía de quien llama
+ * (su agenda, sus reservas). "any" significa todos los recursos del inquilino.
  */
 export const PERMISSIONS = [
   'tenant.settings.manage',
-  'tenant.account.manage',
   'staff.manage',
   'roles.manage',
   'resources.manage',
@@ -19,6 +18,7 @@ export const PERMISSIONS = [
   'bookings.read.own',
   'bookings.manage.any',
   'bookings.manage.own',
+  'bookings.confirm.own',
   'customers.read',
   'customers.manage',
   'reports.read',
@@ -34,37 +34,29 @@ export interface SystemRoleDefinition {
 }
 
 /**
- * Roles seeded for every new tenant. El owner keeps every permission and
- * cannot be edited, so un business can never lock itself out. El other
- * seeded roles are ordinary roles: el owner can change or delete them.
+ * Lo único que un propietario puede dar a un puesto (rol creado por él). Todo lo demás
+ * (gestionar personas, horarios, servicios, cobros) es exclusivo del propietario.
+ * `bookings.read.own` es la base: ver la propia agenda. `bookings.confirm.own` permite
+ * confirmar solo las reservas de esa agenda.
+ */
+export const ROLE_ASSIGNABLE_PERMISSIONS: readonly Permission[] = [
+  'bookings.read.own',
+  'bookings.confirm.own',
+];
+
+/**
+ * Roles precargados en cada inquilino nuevo. El propietario conserva todos los permisos y
+ * no se puede editar, así un negocio nunca puede quedarse sin acceso. "Empleado" es el
+ * puesto por defecto de quien no tiene permisos extra: solo ve su agenda.
  */
 export const SEEDED_ROLES: readonly SystemRoleDefinition[] = [
   { systemKey: 'owner', name: 'Owner', permissions: PERMISSIONS },
   {
-    systemKey: 'admin',
-    name: 'Admin',
-    permissions: PERMISSIONS.filter((p) => p !== 'payments.manage'),
-  },
-  {
-    systemKey: 'professional',
-    name: 'Profesional',
-    permissions: [
-      'schedules.manage.own',
-      'bookings.read.own',
-      'bookings.manage.own',
-      'customers.read',
-    ],
-  },
-  {
-    systemKey: 'reception',
-    name: 'Recepción',
-    permissions: [
-      'bookings.read.any',
-      'bookings.manage.any',
-      'customers.read',
-      'customers.manage',
-    ],
+    systemKey: 'employee',
+    name: 'Empleado',
+    permissions: ['bookings.read.own'],
   },
 ];
 
 export const OWNER_SYSTEM_KEY = 'owner';
+export const EMPLOYEE_SYSTEM_KEY = 'employee';

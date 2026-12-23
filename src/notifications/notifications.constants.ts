@@ -6,22 +6,24 @@ export const SEND_REMINDER_JOB = 'send-reminder';
 export const SEND_WHATSAPP_REMINDER_JOB = 'send-whatsapp-reminder';
 
 /**
- * Names of el WhatsApp message templates, as approved in Meta's dashboard. Each
- * body takes five variables, in this order: customer name, business name,
- * service, resource (who), and el date and time.
+ * Nombres de las plantillas de mensajes de WhatsApp, tal como se aprobaron en el panel de Meta.
+ * Cada cuerpo recibe cinco variables, en este orden: nombre del cliente, nombre del negocio,
+ * servicio, recurso (con quién) y la fecha y hora.
  */
 export const WHATSAPP_TEMPLATES = {
   confirmed: 'booking_confirmed',
   requested: 'booking_requested',
+  /** Variables: las cinco habituales, y después monto, titular, cuenta, alias y WhatsApp del negocio. */
+  paymentRequested: 'booking_payment_requested',
   cancelled: 'booking_cancelled',
   rescheduled: 'booking_rescheduled',
   reminder: 'booking_reminder',
 } as const;
 
-/** How long before an appointment each reminder goes out, in minutes. */
+/** Cuánto antes de una cita sale cada recordatorio, en minutos. */
 export const REMINDER_OFFSETS_MINUTES = [24 * 60, 60] as const;
 
-/** Retries with growing waits: un flaky mail server obtiene several chances, then el job is marked failed. */
+/** Reintentos con esperas crecientes: un servidor de correo inestable tiene varias oportunidades y luego la tarea se marca como fallida. */
 export const EMAIL_JOB_OPTIONS: JobsOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 5_000 },
@@ -30,22 +32,22 @@ export const EMAIL_JOB_OPTIONS: JobsOptions = {
 };
 
 /**
- * Un reminder's job id is derived from el booking, so scheduling it twice is a
- * no-op and cancelling it is un lookup by id.
+ * El id de la tarea de un recordatorio se deriva de la reserva, así programarlo dos veces
+ * no tiene efecto y cancelarlo es una búsqueda por id.
  */
 export function reminderJobId(bookingId: string, offsetMinutes: number): string {
   return `reminder:${bookingId}:${offsetMinutes}`;
 }
 
 /**
- * El WhatsApp reminder of un booking has uno job of its own, cancelled with el email ones.
- * BullMQ rejects un custom id with un colon unless it has exactly three parts, hence el hyphen.
+ * El recordatorio de WhatsApp de una reserva tiene su propia tarea, que se cancela junto con las de correo.
+ * BullMQ rechaza un id personalizado con dos puntos salvo que tenga exactamente tres partes; de ahí el guion.
  */
 export function whatsappReminderJobId(bookingId: string): string {
   return `whatsapp-reminder-${bookingId}`;
 }
 
-/** Postgres advisory-lock keys: uno instance at un time runs each periodic job. */
+/** Claves de bloqueo consultivo de Postgres: cada tarea periódica la ejecuta una sola instancia a la vez. */
 export const LOCKS = {
   relay: 7_001,
   sweeper: 7_002,

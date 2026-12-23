@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
-/** Uno block of working time on uno ISO weekday (1 = Monday ... 7 = Sunday). */
+/** Un bloque de tiempo laboral en un día de la semana ISO (1 = lunes ... 7 = domingo). */
 @Entity({ name: 'working_hours' })
 export class WorkingHours {
   @PrimaryColumn({ type: 'uuid' })
@@ -15,7 +15,7 @@ export class WorkingHours {
   @Column({ type: 'smallint' })
   weekday!: number;
 
-  /** Minutes since local midnight. */
+  /** Minutos desde la medianoche local. */
   @Column({ name: 'start_minute', type: 'integer' })
   startMinute!: number;
 

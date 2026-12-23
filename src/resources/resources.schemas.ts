@@ -9,7 +9,7 @@ export const createResourceSchema = z
     type: z.enum(['staff', 'room', 'court', 'equipment']),
     name: z.string().trim().min(1).max(120),
     locationId: z.uuid().optional(),
-    /** Required for staff: el person whose agenda this resource is. */
+    /** Obligatorio para el personal: la persona a quien pertenece la agenda de este recurso. */
     membershipId: z.uuid().optional(),
     acceptsBookings: z.boolean().default(true),
     timezone: timezone.optional(),

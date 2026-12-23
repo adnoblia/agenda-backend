@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../identity/user.entity.js';
 import { Membership } from '../staff/membership.entity.js';
 import { Role } from '../roles/role.entity.js';
+import { RoleService } from '../roles/role-service.entity.js';
 import { Tenant } from '../tenants/tenant.entity.js';
 import { TenantSettings } from '../tenants/tenant-settings.entity.js';
 import { Resource } from '../resources/resource.entity.js';
@@ -18,8 +19,8 @@ import { Location } from '../locations/location.entity.js';
 import { DatabaseContext } from './database-context.js';
 
 /**
- * Registers every entity with el data source (autoLoadEntities only loads
- * what `forFeature()` names) and provides el scoped query helper.
+ * Registra cada entidad en el origen de datos (autoLoadEntities solo carga
+ * lo que nombra `forFeature()`) y provee el ayudante de consultas con alcance.
  */
 @Global()
 @Module({
@@ -29,6 +30,7 @@ import { DatabaseContext } from './database-context.js';
       Tenant,
       TenantSettings,
       Role,
+      RoleService,
       Membership,
       Resource,
       ResourceService,

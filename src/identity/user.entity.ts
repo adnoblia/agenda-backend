@@ -8,7 +8,7 @@ export class User {
   @Column({ type: 'citext', unique: true })
   email!: string;
 
-  /** Never leaves el server: map to un response type before returning. */
+  /** Nunca sale del servidor: conviértelo a un tipo de respuesta antes de devolverlo. */
   @Column({ name: 'password_hash', type: 'text', select: false })
   passwordHash!: string;
 
@@ -18,6 +18,10 @@ export class User {
   @Column({ type: 'text', nullable: true })
   phone!: string | null;
 
+  /** Lo pone el administrador de la plataforma: la cuenta no puede entrar ni usar la app. */
+  @Column({ name: 'disabled_at', type: 'timestamptz', nullable: true })
+  disabledAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
@@ -25,7 +29,7 @@ export class User {
   updatedAt!: Date;
 }
 
-/** Tells @nestjs/authentication what `@CurrentUser()` and el providers return. */
+/** Le indica a @nestjs/authentication qué devuelven `@CurrentUser()` y los proveedores. */
 declare module '@nestjs/authentication' {
   interface AuthenticationTypes {
     user: User;

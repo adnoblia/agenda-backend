@@ -28,6 +28,38 @@ describe('Catalogue, working hours and customers (e2e)', () => {
   }
 
   describe('resources and services', () => {
+    it('stores and returns the category of a service, and allows none', async () => {
+      const owner = await signUp(app, 'svc-cat');
+      const b = await createBusiness(app, owner);
+
+      const withCategory = await api()
+        .post(`${base(b)}/services`)
+        .set(bearer(owner))
+        .send({ name: 'Corte', durationMinutes: 30, category: 'Cabello' })
+        .expect(201);
+      expect(withCategory.body.category).toBe('Cabello');
+
+      const without = await api()
+        .post(`${base(b)}/services`)
+        .set(bearer(owner))
+        .send({ name: 'Consulta', durationMinutes: 30 })
+        .expect(201);
+      expect(without.body.category).toBeNull();
+
+      const renamed = await api()
+        .patch(`${base(b)}/services/${withCategory.body.id}`)
+        .set(bearer(owner))
+        .send({ category: '  Barba ' })
+        .expect(200);
+      expect(renamed.body.category).toBe('Barba');
+
+      await api()
+        .post(`${base(b)}/services`)
+        .set(bearer(owner))
+        .send({ name: 'Mal', durationMinutes: 30, category: '   ' })
+        .expect(400);
+    });
+
     it('creates a staff resource for a member and a room without a person', async () => {
       const owner = await signUp(app, 'res-owner');
       const b = await createBusiness(app, owner);
@@ -160,11 +192,11 @@ describe('Catalogue, working hours and customers (e2e)', () => {
         .expect((res) => expect(res.body.errorCode).toBe('SERVICE_NOT_FOUND'));
     });
 
-    it('lets a professional read the catalogue but not change it', async () => {
+    it('lets an employee read the catalogue but not change it', async () => {
       const owner = await signUp(app, 'cat-owner');
       const b = await createBusiness(app, owner);
       const pro = await signUp(app, 'cat-pro');
-      await addStaff(app, owner, b, pro, 'Profesional');
+      await addStaff(app, owner, b, pro, 'Empleado');
 
       await api().get(`${base(b)}/services`).set(bearer(pro)).expect(200);
       await api()
@@ -248,33 +280,32 @@ describe('Catalogue, working hours and customers (e2e)', () => {
         .expect(400);
     });
 
-    it('lets a professional edit only their own agenda', async () => {
+    it('does not let an employee edit any schedule, not even their own', async () => {
       const owner = await signUp(app, 'own-owner');
       const b = await createBusiness(app, owner);
       const pro = await signUp(app, 'own-pro');
-      const proMembership = await addStaff(app, owner, b, pro, 'Profesional');
+      const proMembership = await addStaff(app, owner, b, pro, 'Empleado');
 
       const proResource = await createStaffResource(owner, b, proMembership, 'Pro');
-      const ownerResource = await createStaffResource(owner, b, b.ownerMembershipId, 'Owner');
       const hours = { hours: [{ weekday: 1, start: '09:00', end: '12:00' }] };
 
       await api()
         .put(`${base(b)}/resources/${proResource}/working-hours`)
         .set(bearer(pro))
         .send(hours)
-        .expect(200);
-      await api()
-        .put(`${base(b)}/resources/${ownerResource}/working-hours`)
-        .set(bearer(pro))
-        .send(hours)
         .expect(403);
+      await api()
+        .put(`${base(b)}/resources/${proResource}/working-hours`)
+        .set(bearer(owner))
+        .send(hours)
+        .expect(200);
     });
 
-    it('lets a professional book business-wide holidays only with schedules.manage.any', async () => {
+    it('does not let an employee book business-wide holidays', async () => {
       const owner = await signUp(app, 'hol-owner');
       const b = await createBusiness(app, owner);
       const pro = await signUp(app, 'hol-pro');
-      await addStaff(app, owner, b, pro, 'Profesional');
+      await addStaff(app, owner, b, pro, 'Empleado');
 
       const holiday = {
         kind: 'holiday',
@@ -376,11 +407,12 @@ describe('Catalogue, working hours and customers (e2e)', () => {
       const owner = await signUp(app, 'cust-read-owner');
       const b = await createBusiness(app, owner);
       const pro = await signUp(app, 'cust-read-pro');
-      await addStaff(app, owner, b, pro, 'Profesional');
+      await addStaff(app, owner, b, pro, 'Empleado');
 
-      // The professional role includes customers.read, so it is allowed...
-      await api().get(`${base(b)}/customers`).set(bearer(pro)).expect(200);
-      // ...but a plain member without a role that grants it is refused.
+      // Un empleado no tiene customers.read: no ve la lista de clientes...
+      await api().get(`${base(b)}/customers`).set(bearer(pro)).expect(403);
+      // ...el propietario sí, y quien no es miembro tampoco.
+      await api().get(`${base(b)}/customers`).set(bearer(owner)).expect(200);
       const stranger = await signUp(app, 'cust-read-none');
       await api().get(`${base(b)}/customers`).set(bearer(stranger)).expect(403);
     });

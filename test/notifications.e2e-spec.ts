@@ -19,7 +19,7 @@ import { createTestApp, bearer, signUp, uniqueSuffix, type Session } from './sup
 
 const START = '2027-01-04T09:00:00-03:00';
 
-/** Polls until `check` returns a value or the time runs out. Mail is delivered by workers, not inline. */
+/** Consulta repetidamente hasta que `check` devuelva un valor o se acabe el tiempo. El correo lo entregan los workers, no en línea. */
 async function eventually<T>(check: () => T | undefined | null | false | Promise<T | undefined | null | false>, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -117,7 +117,7 @@ describe('Notifications (e2e)', () => {
     const content = ics.content.toString('utf8');
     expect(content).toContain('METHOD:REQUEST');
     expect(content).toContain(`UID:${hold.body.booking.id}@agenda`);
-    // 09:00 Buenos Aires is 12:00 UTC.
+    // Las 09:00 en Buenos Aires son las 12:00 UTC.
     expect(content).toContain('DTSTART:20270104T120000Z');
   });
 
@@ -201,7 +201,7 @@ describe('Notifications (e2e)', () => {
     });
   });
 
-  /** A WhatsApp number no other test uses, so its messages can be found in the shared memory transport. */
+  /** Un número de WhatsApp que ninguna otra prueba usa, para encontrar sus mensajes en el transporte en memoria compartido. */
   const freshPhone = () => `+5411${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 
   it('refuses a booking without a WhatsApp number', async () => {
@@ -215,7 +215,8 @@ describe('Notifications (e2e)', () => {
         startsAt: START,
         customer: { name: 'Sin teléfono', email: `nophone-${uniqueSuffix()}@example.test` },
       })
-      .expect(400);
+      .expect(422)
+      .expect((res) => expect(res.body.errorCode).toBe('PHONE_REQUIRED'));
   });
 
   it('sends the booking details on WhatsApp when it is confirmed', async () => {
@@ -259,8 +260,8 @@ describe('Notifications (e2e)', () => {
     const queue = app.get<Queue>(getQueueToken(NOTIFICATIONS_QUEUE));
     const job = await eventually(() => queue.getJob(whatsappReminderJobId(hold.body.booking.id)));
     expect(job.name).toBe(SEND_WHATSAPP_REMINDER_JOB);
-    // 48 hours of cancellation plus one: the reminder is due 49 hours before 15:00 Buenos Aires (18:00 UTC).
-    // The job's timestamp is set when it is queued, a few milliseconds after the delay was computed.
+    // 48 horas de cancelación más una: el recordatorio vence 49 horas antes de las 15:00 en Buenos Aires (18:00 UTC).
+    // La marca de tiempo de la tarea se fija al encolarla, unos milisegundos después de calcular el retraso.
     const dueAt = Date.parse('2027-01-04T18:00:00Z') - 49 * 60 * 60_000;
     expect(Math.abs(job.timestamp + job.delay - dueAt)).toBeLessThan(1_000);
 
@@ -311,7 +312,7 @@ describe('Notifications (e2e)', () => {
         hold.body.booking.id,
       ]),
     );
-    // Run the sender twice for the same message, as a retry would.
+    // Se ejecuta el envío dos veces para el mismo mensaje, como lo haría un reintento.
     const sender = app.get(NotificationSender);
     await sender.sendOutbox(outbox[0].id, s.tenantId, false);
     await sender.sendOutbox(outbox[0].id, s.tenantId, false);
@@ -325,7 +326,7 @@ describe('Notifications (e2e)', () => {
     const email = `rollback-${uniqueSuffix()}@example.test`;
     const hold = await book(s, email, '2027-01-04T13:00:00-03:00');
 
-    // Confirming and then cancelling is fine; cancelling a cancelled booking is refused.
+    // Confirmar y luego cancelar está bien; cancelar una reserva cancelada se rechaza.
     await api()
       .post(`/api/v1/public/${s.slug}/bookings/${hold.body.booking.id}/cancel`)
       .set('X-Booking-Token', hold.body.manageToken)
@@ -339,7 +340,7 @@ describe('Notifications (e2e)', () => {
     const rows = await app.get(DatabaseContext).withTenant(s.tenantId, (em) =>
       em.query(`SELECT type FROM outbox_messages WHERE booking_id = $1 ORDER BY created_at`, [hold.body.booking.id]),
     );
-    // Only the cancellation was announced; the refused confirm left nothing behind.
+    // Solo se anunció la cancelación; la confirmación rechazada no dejó nada.
     expect(rows.map((r: { type: string }) => r.type)).toEqual(['booking.cancelled']);
   });
 

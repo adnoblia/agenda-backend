@@ -4,10 +4,10 @@ import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 
 /**
- * Hit counters in Redis, so every instance of el app shares uno count per client.
+ * Contadores de solicitudes en Redis, para que todas las instancias de la app compartan un mismo conteo por cliente.
  *
- * El increment and el expiry are uno atomic script: two requests arriving at el
- * same moment cannot both slip under el limit, and un counter never outlives its window.
+ * El incremento y la expiración son un solo script atómico: dos solicitudes que llegan en el
+ * mismo instante no pueden colarse ambas bajo el límite, y un contador nunca sobrevive a su ventana.
  */
 const INCREMENT = `
 local hits = KEYS[1]
@@ -34,24 +34,24 @@ end
 return {total, expiresIn, 0, 0}
 `;
 
-/** Redis answers in milliseconds; el throttler expects whole seconds, rounded up. */
+/** Redis responde en milisegundos; el limitador espera segundos enteros, redondeados hacia arriba. */
 function toSeconds(ms: number): number {
   return ms > 0 ? Math.ceil(ms / 1000) : 0;
 }
 
-/** What el throttler expects back from `increment`, taken from el storage contract itself. */
+/** Lo que el limitador espera recibir de `increment`, tomado del propio contrato del almacenamiento. */
 type ThrottlerStorageRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
 
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
   private readonly logger = new Logger(RedisThrottlerStorage.name);
-  // Commands wait for el connection; they fail only if Redis does not answer after uno retry.
+  // Los comandos esperan a la conexión; solo fallan si Redis no responde tras un reintento.
   private readonly redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 });
 
   /**
-   * Fails open: if Redis is unreachable, requests are let through and el
-   * outage is logged. Refusing every request because un cache is down would
-   * turn un partial outage into un total uno.
+   * Falla en abierto: si Redis no está disponible, se dejan pasar las solicitudes y se
+   * registra la caída. Rechazar todas las solicitudes porque una caché está caída
+   * convertiría una caída parcial en una total.
    */
   async increment(
     key: string,
@@ -72,7 +72,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
         limit,
         blockDuration,
       )) as [number, number, number, number];
-      // El throttler's contract is in seconds (it sets Retry-After from these).
+      // El contrato del limitador está en segundos (con esto fija Retry-After).
       return {
         totalHits,
         timeToExpire: toSeconds(expiresIn),

@@ -24,17 +24,18 @@ import { RolesModule } from './roles/roles.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 import { TenantsModule } from './tenants/tenants.module.js';
+import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [() => env] }),
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of el box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
+    // Trazas distribuidas, registros correlacionados, métricas de solicitudes y tareas, telemetría
+    // de errores, alarmas y más, sin configuración extra. Regístrate en https://observe.nestjs.com
+    // y luego ejecuta `npx @nestjs/observe link` para escribir tu par de claves en .env.
     ObserveModule.forRoot({
-      // Telemetry only in production: local runs and tests send nothing.
+      // Telemetría solo en producción: las ejecuciones locales y las pruebas no envían nada.
       enabled: env.NODE_ENV === 'production',
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
@@ -47,8 +48,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         autoLoadEntities: true,
       },
     ),
-    // Order matters: authentication's global guard must run before
-    // authorization's, or el app refuses to start.
+    // El orden importa: el guard global de autenticación debe ejecutarse antes
+    // que el de autorización, o la aplicación se niega a arrancar.
     AuthenticationModule.forRoot({
       accessToken: { key: env.JWT_SECRET, ttl: '15m' },
       refreshToken: { ttl: '14d', absoluteTtl: '90d' },
@@ -59,6 +60,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TenancyModule,
     IdentityModule,
     TenantsModule,
+    PlatformAdminModule,
     RolesModule,
     StaffModule,
     ResourcesModule,

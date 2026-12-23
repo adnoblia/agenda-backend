@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BookingReadScope } from '../tenancy/tenant.policy.js';
 import { DatabaseContext } from '../database/database-context.js';
 import { Resource, type ResourceType } from '../resources/resource.entity.js';
 import { Tenant } from '../tenants/tenant.entity.js';
@@ -25,11 +26,11 @@ export interface PanelMetrics {
   counts: Record<string, number>;
   bookedMinutes: number;
   openMinutes: number;
-  /** Booked time over open time, 0..1. */
+  /** Tiempo reservado sobre tiempo abierto, de 0 a 1. */
   occupancy: number;
-  /** Cancelled over all bookings that were ever confirmed or requested. */
+  /** Canceladas sobre todas las reservas que alguna vez se confirmaron o se solicitaron. */
   cancellationRate: number;
-  /** No-shows over appointments whose time has come (completed or no-show). */
+  /** Inasistencias sobre las citas cuya hora ya llegó (completadas o inasistencias). */
   noShowRate: number;
   resources: ResourceMetrics[];
 }
@@ -39,7 +40,7 @@ export interface CalendarView {
   bookings: BookingView[];
 }
 
-/** Sum of el spans' lengths, in minutes. */
+/** Suma de la duración de los tramos, en minutos. */
 function minutes(spans: readonly Interval[]): number {
   return spans.reduce((total, s) => total + (s.end - s.start) / MINUTE, 0);
 }
@@ -55,10 +56,10 @@ export class PanelService {
     private readonly bookings: BookingsService,
   ) {}
 
-  /** Bookings and resources el caller may see, grouped for el agenda view. */
+  /** Reservas y recursos que quien llama puede ver, agrupados para la vista de agenda. */
   async calendar(
     tenantId: string,
-    scope: { all: true } | { all: false; membershipId: string },
+    scope: BookingReadScope,
     range: PanelRange,
   ): Promise<CalendarView> {
     const resources = await this.db.withTenant(tenantId, (em) =>
@@ -115,7 +116,7 @@ export class PanelService {
           to,
           now,
         });
-        // Open time: el hours plus extra hours, minus everything closed.
+        // Tiempo abierto: el horario más las horas extra, menos todo lo cerrado.
         const open = minutes(subtract(union(inputs.opening, inputs.extraHours), normalize(inputs.closed)));
         const booked = bookedByResource.get(resource.id) ?? 0;
         perResource.push({

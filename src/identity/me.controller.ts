@@ -5,6 +5,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { StaffService, type MyMembershipView } from '../staff/staff.service.js';
 import { User } from './user.entity.js';
 import { toPublicUser, type PublicUser } from './auth.service.js';
+import { isPlatformAdminEmail } from '../platform-admin/platform-admin.js';
 
 @ApiTags('me')
 @ApiBearerAuth()
@@ -16,10 +17,11 @@ export class MeController {
   @Get()
   async me(
     @CurrentUser() user: User,
-  ): Promise<{ user: PublicUser; memberships: MyMembershipView[] }> {
+  ): Promise<{ user: PublicUser; memberships: MyMembershipView[]; isPlatformAdmin: boolean }> {
     return {
       user: toPublicUser(user),
       memberships: await this.staff.myMemberships(user.id),
+      isPlatformAdmin: isPlatformAdminEmail(user.email),
     };
   }
 

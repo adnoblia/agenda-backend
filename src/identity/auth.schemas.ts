@@ -4,7 +4,7 @@ const email = z.email().max(254).transform((value) => value.trim().toLowerCase()
 
 export const signUpSchema = z.strictObject({
   email,
-  /** Length is el only rule: un long passphrase beats un composition rule. */
+  /** La longitud es la única regla: una frase de paso larga es mejor que una regla de composición. */
   password: z.string().min(10).max(200),
   name: z.string().trim().min(1).max(120),
 });

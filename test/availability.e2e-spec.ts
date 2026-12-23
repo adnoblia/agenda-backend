@@ -16,7 +16,7 @@ describe('Public availability (e2e)', () => {
 
   const api = () => request(app.getHttpServer());
 
-  /** A business whose resource works the given weekly hours and offers one service. */
+  /** Un negocio cuyo recurso trabaja en el horario semanal dado y ofrece un servicio. */
   async function setUpBusiness(opts: {
     owner: Session;
     timezone?: string;
@@ -45,7 +45,7 @@ describe('Public availability (e2e)', () => {
       .expect(200);
     b.ownerMembershipId = members.body[0].id;
 
-    // Allow bookings a year ahead so the 2027 test dates are inside the window.
+    // Se permiten reservas con un año de anticipación para que las fechas de prueba de 2027 caigan dentro de la ventana.
     await api()
       .patch(`/api/v1/tenants/${b.tenantId}/settings`)
       .set(bearer(opts.owner))
@@ -95,7 +95,7 @@ describe('Public availability (e2e)', () => {
 
     const res = await search(business.slug, { serviceId, from: '2027-01-04', to: '2027-01-04' }).expect(200);
 
-    // 09:30 would need its 10-minute buffer after 10:00, so it is not offered.
+    // Las 09:30 necesitarían su margen de 10 minutos después de las 10:00, así que no se ofrecen.
     expect(res.body.slots.map((s: { localTime: string }) => s.localTime)).toEqual(['09:00', '09:15']);
     expect(res.body.slots[0]).toMatchObject({
       localDate: '2027-01-04',
@@ -191,7 +191,7 @@ describe('Public availability (e2e)', () => {
     const res = await search(business.slug, { serviceId, from: '2027-03-28', to: '2027-03-28' }).expect(200);
     expect(res.body.slots[0]).toMatchObject({
       localTime: '09:00',
-      // Summer time (+02:00) has started, so 09:00 local is 07:00 UTC.
+      // Ya empezó el horario de verano (+02:00), así que las 09:00 locales son las 07:00 UTC.
       startsAt: '2027-03-28T07:00:00.000Z',
     });
   });

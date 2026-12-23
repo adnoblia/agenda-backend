@@ -4,7 +4,7 @@ import { expandWorkingHours, startOfLocalDay, toLocalParts, type WeeklyBlock } f
 const MIN = 60_000;
 const at = (iso: string) => DateTime.fromISO(iso, { setZone: true }).toMillis();
 
-/** Monday to Friday, 09:00-13:00 and 15:00-19:00 (in minutes since midnight). */
+/** De lunes a viernes, de 09:00 a 13:00 y de 15:00 a 19:00 (en minutos desde la medianoche). */
 const weekdaySplit: WeeklyBlock[] = [1, 2, 3, 4, 5].flatMap((weekday) => [
   { weekday, startMinute: 9 * 60, endMinute: 13 * 60 },
   { weekday, startMinute: 15 * 60, endMinute: 19 * 60 },
@@ -12,7 +12,7 @@ const weekdaySplit: WeeklyBlock[] = [1, 2, 3, 4, 5].flatMap((weekday) => [
 
 describe('expandWorkingHours', () => {
   it('turns weekly blocks into instants for each local day', () => {
-    // Monday 2027-01-04 and Tuesday 2027-01-05 in Buenos Aires (UTC-3, no DST).
+    // Lunes 2027-01-04 y martes 2027-01-05 en Buenos Aires (UTC-3, sin horario de verano).
     const from = startOfLocalDay('2027-01-04', 'America/Argentina/Buenos_Aires');
     const to = startOfLocalDay('2027-01-06', 'America/Argentina/Buenos_Aires');
 
@@ -27,7 +27,7 @@ describe('expandWorkingHours', () => {
   });
 
   it('keeps 09:00 local across the spring DST change in Madrid', () => {
-    // Europe/Madrid moves to summer time on 2027-03-28 (02:00 -> 03:00).
+    // Europe/Madrid pasa al horario de verano el 2027-03-28 (02:00 -> 03:00).
     const zone = 'Europe/Madrid';
     const blocks: WeeklyBlock[] = [
       { weekday: 6, startMinute: 9 * 60, endMinute: 10 * 60 },
@@ -42,13 +42,13 @@ describe('expandWorkingHours', () => {
 
     const [saturday, sunday] = spans;
     expect(toLocalParts(saturday!.start, zone)).toEqual({ date: '2027-03-27', time: '09:00' });
-    // 28 March is el switch day; 09:00 is still 09:00 on el wall clock.
+    // El 28 de marzo es el día del cambio; las 09:00 siguen siendo las 09:00 en el reloj de pared.
     expect(toLocalParts(sunday!.start, zone)).toEqual({ date: '2027-03-28', time: '09:00' });
     expect(sunday!.end - sunday!.start).toBe(60 * MIN);
   });
 
   it('resolves a start inside a skipped hour deterministically to a valid instant', () => {
-    // Santiago springs forward on 2026-09-06 at 00:00 -> 01:00, so 00:30 does not exist.
+    // Santiago adelanta la hora el 2026-09-06 a las 00:00 -> 01:00, así que las 00:30 no existen.
     const zone = 'America/Santiago';
     const blocks: WeeklyBlock[] = [{ weekday: 7, startMinute: 30, endMinute: 2 * 60 }];
     const spans = expandWorkingHours(

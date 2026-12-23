@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-/** Tenant isolation for el Phase 2 tables, and an append-only audit trail. */
+/** Aislamiento por inquilino para las tablas de la fase 2, y una auditoría de solo inserción. */
 export class CatalogRowLevelSecurity1796000000005 implements MigrationInterface {
   name = 'CatalogRowLevelSecurity1796000000005';
 
@@ -32,8 +32,8 @@ export class CatalogRowLevelSecurity1796000000005 implements MigrationInterface 
       CREATE POLICY audit_append ON audit_log FOR INSERT
         WITH CHECK (tenant_id = app_tenant_id())
     `);
-    // No policy allows UPDATE or DELETE, and el application role may not
-    // use them either, so recorded history cannot be rewritten.
+    // Ninguna política permite UPDATE ni DELETE, y el rol de la aplicación tampoco
+    // puede usarlos, así que el historial registrado no se puede reescribir.
     await queryRunner.query(`
       DO $$
       BEGIN

@@ -5,25 +5,25 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 export interface SlotRequest {
-  /** IANA zone el grid and el day boundaries are read in. */
+  /** Zona IANA en la que se leen la cuadrícula y los límites de cada día. */
   zone: string;
-  /** Requested range, [from, to) in epoch ms. */
+  /** Rango solicitado, [from, to) en ms desde epoch. */
   from: number;
   to: number;
-  /** El current instant. Slots in el past are never offered. */
+  /** El instante actual. Nunca se ofrecen horarios en el pasado. */
   now: number;
-  /** Expanded opening hours (see expandWorkingHours). */
+  /** Horario de atención expandido (ver expandWorkingHours). */
   opening: Interval[];
-  /** Extra time outside el usual hours (kind = extra_hours). */
+  /** Tiempo extra fuera del horario habitual (kind = extra_hours). */
   extraHours: Interval[];
-  /** Vacations, holidays and blocks: time el resource is not available. */
+  /** Vacaciones, feriados y bloqueos: tiempo en que el recurso no está disponible. */
   closed: Interval[];
-  /** Blocked periods of existing bookings, buffers included. */
+  /** Periodos bloqueados por reservas existentes, márgenes incluidos. */
   busy: Interval[];
   durationMinutes: number;
   bufferBeforeMinutes: number;
   bufferAfterMinutes: number;
-  /** Start times are offered every `granularityMinutes` on el local clock. */
+  /** Los horarios de inicio se ofrecen cada `granularityMinutes` en el reloj local. */
   granularityMinutes: number;
   minLeadMinutes: number;
   maxAdvanceDays: number;
@@ -35,13 +35,13 @@ export interface Slot {
 }
 
 /**
- * Bookable start times for uno resource.
+ * Horarios de inicio reservables para un recurso.
  *
- * free      = (opening hours ∪ extra hours) − closed periods
- * un start s is bookable when
- *   [s − bufferBefore, s + duration + bufferAfter] lies inside `free`,
- *   and touches no busy period (buffers included),
- *   s is on el local grid, at least `minLead` ahead and within `maxAdvance`.
+ * libre     = (horario de atención ∪ horas extra) − periodos cerrados
+ * un inicio s es reservable cuando
+ *   [s − margenAntes, s + duración + margenDespués] cae dentro de `libre`,
+ *   y no toca ningún periodo ocupado (márgenes incluidos),
+ *   s está en la cuadrícula local, al menos `minLead` en el futuro y dentro de `maxAdvance`.
  */
 export function findSlots(request: SlotRequest): Slot[] {
   const free = normalize(subtract(union(request.opening, request.extraHours), request.closed));
@@ -59,8 +59,8 @@ export function findSlots(request: SlotRequest): Slot[] {
     let candidate = alignToGrid(Math.max(window.start, earliest), request);
     while (candidate < latest && candidate + durationMs <= window.end) {
       const end = candidate + durationMs;
-      // Buffers are el resource's own preparation and clean-up time, so they
-      // must fall inside its free time too, and no busy period may touch them.
+      // Los márgenes son el tiempo propio de preparación y limpieza del recurso, así que
+      // también deben caer dentro de su tiempo libre, y ningún periodo ocupado puede tocarlos.
       const blockedFrom = candidate - request.bufferBeforeMinutes * MINUTE;
       const blockedTo = end + request.bufferAfterMinutes * MINUTE;
 
@@ -74,9 +74,9 @@ export function findSlots(request: SlotRequest): Slot[] {
 }
 
 /**
- * El first instant at or after `ms` whose local clock time is un multiple of
- * el granularity, with zero seconds. Bounded: un grid is never more than
- * `granularity` minutes away from any instant (DST shifts aside).
+ * El primer instante en `ms` o después cuya hora local es múltiplo de la
+ * granularidad, con cero segundos. Acotado: un punto de la cuadrícula nunca está a más de
+ * `granularity` minutos de cualquier instante (salvo cambios de horario de verano).
  */
 function alignToGrid(ms: number, request: SlotRequest): number {
   const granularity = request.granularityMinutes;

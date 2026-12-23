@@ -5,7 +5,7 @@ import { createTestApp, bearer, signUp, uniqueSuffix, type Session } from './sup
 
 const api = (app: NestExpressApplication) => request(app.getHttpServer());
 
-/** Creates a business owned by `owner` and returns its id and the seeded roles. */
+/** Crea un negocio cuyo propietario es `owner` y devuelve su id y los roles precargados. */
 async function createTenant(app: NestExpressApplication, owner: Session) {
   const suffix = uniqueSuffix();
   const created = await api(app)
@@ -37,7 +37,7 @@ async function createTenant(app: NestExpressApplication, owner: Session) {
   };
 }
 
-/** Invites `person` with `roleName` and returns the membership id after they accept. */
+/** Invita a `person` con `roleName` y devuelve el id de la membresía después de que acepte. */
 async function addStaff(
   app: NestExpressApplication,
   owner: Session,
@@ -122,13 +122,13 @@ describe('Identity, tenants and permissions (e2e)', () => {
         .expect(200);
       expect(rotated.body.refreshToken).not.toBe(session.refreshToken);
 
-      // Presenting the spent token again is a theft signal.
+      // Presentar otra vez el token ya usado es una señal de robo.
       await api(app)
         .post('/api/v1/auth/refresh')
         .send({ refreshToken: session.refreshToken })
         .expect(401);
 
-      // The successor from the same sign-in no longer works either.
+      // El sucesor del mismo inicio de sesión tampoco funciona ya.
       await api(app)
         .post('/api/v1/auth/refresh')
         .send({ refreshToken: rotated.body.refreshToken })
@@ -157,12 +157,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
         .get(`/api/v1/tenants/${tenant.tenantId}/roles`)
         .set(bearer(owner))
         .expect(200);
-      expect(roles.body.map((r: { name: string }) => r.name).sort()).toEqual([
-        'Admin',
-        'Owner',
-        'Profesional',
-        'Recepción',
-      ]);
+      expect(roles.body.map((r: { name: string }) => r.name).sort()).toEqual(['Empleado', 'Owner']);
       expect(roles.body.find((r: { name: string }) => r.name === 'Owner').system).toBe(true);
     });
 
@@ -196,11 +191,11 @@ describe('Identity, tenants and permissions (e2e)', () => {
       const invited = await api(app)
         .post(`/api/v1/tenants/${tenant.tenantId}/staff`)
         .set(bearer(owner))
-        .send({ email: person.user.email, roleId: tenant.roleId('Profesional') })
+        .send({ email: person.user.email, roleId: tenant.roleId('Empleado') })
         .expect(201);
       expect(invited.body.status).toBe('invited');
 
-      // Not a member yet: the business is not reachable.
+      // Todavía no es miembro: el negocio no es accesible.
       await api(app)
         .get(`/api/v1/tenants/${tenant.tenantId}`)
         .set(bearer(person))
@@ -223,16 +218,16 @@ describe('Identity, tenants and permissions (e2e)', () => {
       await api(app)
         .post(`/api/v1/tenants/${tenant.tenantId}/staff`)
         .set(bearer(owner))
-        .send({ email: `ghost-${uniqueSuffix()}@example.test`, roleId: tenant.roleId('Admin') })
+        .send({ email: `ghost-${uniqueSuffix()}@example.test`, roleId: tenant.roleId('Empleado') })
         .expect(404)
         .expect((res) => expect(res.body.errorCode).toBe('USER_NOT_FOUND'));
     });
 
-    it('lets a professional see their business but not change its settings', async () => {
+    it('lets an employee see their business but not change its settings', async () => {
       const owner = await signUp(app, 'pro-owner');
       const tenant = await createTenant(app, owner);
       const pro = await signUp(app, 'pro');
-      await addStaff(app, owner, { tenantId: tenant.tenantId, roleId: tenant.roleId }, pro, 'Profesional');
+      await addStaff(app, owner, { tenantId: tenant.tenantId, roleId: tenant.roleId }, pro, 'Empleado');
 
       await api(app).get(`/api/v1/tenants/${tenant.tenantId}/roles`).set(bearer(pro)).expect(403);
       await api(app)
@@ -243,7 +238,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
       await api(app)
         .post(`/api/v1/tenants/${tenant.tenantId}/staff`)
         .set(bearer(pro))
-        .send({ email: owner.user.email, roleId: tenant.roleId('Admin') })
+        .send({ email: owner.user.email, roleId: tenant.roleId('Empleado') })
         .expect(403);
     });
 
@@ -257,21 +252,21 @@ describe('Identity, tenants and permissions (e2e)', () => {
       await api(app).patch(`/api/v1/tenants/${a.tenantId}`).set(bearer(ownerB)).send({ name: 'x' }).expect(403);
     });
 
-    it('lets a role change apply on the next request', async () => {
+    it('applies a disabled member on the next request', async () => {
       const owner = await signUp(app, 'live-owner');
       const tenant = await createTenant(app, owner);
       const member = await signUp(app, 'live-member');
-      const membershipId = await addStaff(app, owner, { tenantId: tenant.tenantId, roleId: tenant.roleId }, member, 'Profesional');
+      const membershipId = await addStaff(app, owner, { tenantId: tenant.tenantId, roleId: tenant.roleId }, member, 'Empleado');
 
-      await api(app).get(`/api/v1/tenants/${tenant.tenantId}/roles`).set(bearer(member)).expect(403);
+      await api(app).get(`/api/v1/tenants/${tenant.tenantId}`).set(bearer(member)).expect(200);
 
       await api(app)
         .patch(`/api/v1/tenants/${tenant.tenantId}/staff/${membershipId}`)
         .set(bearer(owner))
-        .send({ roleId: tenant.roleId('Admin') })
+        .send({ status: 'disabled' })
         .expect(200);
 
-      await api(app).get(`/api/v1/tenants/${tenant.tenantId}/roles`).set(bearer(member)).expect(200);
+      await api(app).get(`/api/v1/tenants/${tenant.tenantId}`).set(bearer(member)).expect(403);
     });
 
     it('locks the owner role and refuses to delete seeded roles', async () => {
@@ -286,7 +281,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
         .expect((res) => expect(res.body.errorCode).toBe('OWNER_ROLE_LOCKED'));
 
       await api(app)
-        .delete(`/api/v1/tenants/${tenant.tenantId}/roles/${tenant.roleId('Admin')}`)
+        .delete(`/api/v1/tenants/${tenant.tenantId}/roles/${tenant.roleId('Empleado')}`)
         .set(bearer(owner))
         .expect(422)
         .expect((res) => expect(res.body.errorCode).toBe('SYSTEM_ROLE_PROTECTED'));
@@ -299,15 +294,27 @@ describe('Identity, tenants and permissions (e2e)', () => {
       const created = await api(app)
         .post(`/api/v1/tenants/${tenant.tenantId}/roles`)
         .set(bearer(owner))
-        .send({ name: 'Caja', permissions: ['bookings.read.any', 'reports.read'] })
+        .send({ name: 'Peluquero', permissions: ['bookings.read.own', 'bookings.confirm.own'] })
         .expect(201);
-      expect(created.body.permissions).toEqual(['bookings.read.any', 'reports.read']);
+      expect(created.body.permissions).toEqual(['bookings.read.own', 'bookings.confirm.own']);
       expect(created.body.system).toBe(false);
 
       await api(app)
         .delete(`/api/v1/tenants/${tenant.tenantId}/roles/${created.body.id}`)
         .set(bearer(owner))
         .expect(204);
+    });
+
+    it('refuses to give a business role any permission beyond its own agenda', async () => {
+      const owner = await signUp(app, 'custom-refused');
+      const tenant = await createTenant(app, owner);
+
+      await api(app)
+        .post(`/api/v1/tenants/${tenant.tenantId}/roles`)
+        .set(bearer(owner))
+        .send({ name: 'Caja', permissions: ['bookings.read.any', 'reports.read'] })
+        .expect(422)
+        .expect((res) => expect(res.body.errorCode).toBe('PERMISSION_NOT_ASSIGNABLE'));
     });
 
     it('refuses to leave a business without an active owner', async () => {
@@ -317,7 +324,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
       await api(app)
         .patch(`/api/v1/tenants/${tenant.tenantId}/staff/${tenant.ownerMembershipId}`)
         .set(bearer(owner))
-        .send({ roleId: tenant.roleId('Admin') })
+        .send({ roleId: tenant.roleId('Empleado') })
         .expect(422)
         .expect((res) => expect(res.body.errorCode).toBe('LAST_OWNER'));
     });
@@ -366,7 +373,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
       const b = await createTenant(app, ownerB);
       const db = app.get(DatabaseContext);
 
-      // Scoped to B, but the query explicitly names A's tenant_id.
+      // Con alcance en B, pero la consulta nombra explícitamente el tenant_id de A.
       const leaked = await db.withTenant(b.tenantId, (em) =>
         em.query(`SELECT id FROM roles WHERE tenant_id = $1`, [a.tenantId]),
       );
@@ -375,7 +382,7 @@ describe('Identity, tenants and permissions (e2e)', () => {
       const own = await db.withTenant(b.tenantId, (em) =>
         em.query(`SELECT id FROM roles WHERE tenant_id = $1`, [b.tenantId]),
       );
-      expect(own.length).toBe(4);
+      expect(own.length).toBe(2);
     });
 
     it('rejects a write that would move a row into another tenant', async () => {

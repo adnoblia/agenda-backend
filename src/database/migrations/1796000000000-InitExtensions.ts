@@ -1,11 +1,11 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Extensions el schema depends on:
- * - citext: case-insensitive emails.
- * - btree_gist: lets an EXCLUDE constraint combine `=` on un uuid with `&&`
- *   on un time range, which is how double bookings are blocked in el database.
- * - pgcrypto: gen_random_uuid() for primary keys.
+ * Extensiones de las que depende el esquema:
+ * - citext: correos sin distinguir mayúsculas y minúsculas.
+ * - btree_gist: permite que una restricción EXCLUDE combine `=` sobre un uuid con `&&`
+ *   sobre un rango de tiempo, que es como se bloquean las reservas dobles en la base de datos.
+ * - pgcrypto: gen_random_uuid() para las claves primarias.
  */
 export class InitExtensions1796000000000 implements MigrationInterface {
   name = 'InitExtensions1796000000000';

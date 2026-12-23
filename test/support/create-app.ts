@@ -7,7 +7,7 @@ import { configureApp } from '../../src/app.setup.js';
 import type { Env } from '../../src/config/env.schema.js';
 import request from 'supertest';
 
-/** The application exactly as `main.ts` builds it, bound to the test database. */
+/** La aplicación exactamente como la construye `main.ts`, conectada a la base de datos de pruebas. */
 export async function createTestApp(): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -18,7 +18,7 @@ export async function createTestApp(): Promise<NestExpressApplication> {
   return app;
 }
 
-/** A short random suffix so repeated runs never collide on unique values. */
+/** Un sufijo aleatorio corto para que las ejecuciones repetidas nunca choquen en valores únicos. */
 export function uniqueSuffix(): string {
   return randomBytes(5).toString('hex');
 }
@@ -29,7 +29,7 @@ export interface Session {
   user: { id: string; email: string; name: string };
 }
 
-/** Signs up a fresh account through the real endpoint. */
+/** Registra una cuenta nueva a través del endpoint real. */
 export async function signUp(
   app: NestExpressApplication,
   label: string,
@@ -48,4 +48,20 @@ export async function signUp(
 
 export function bearer(session: Session): { Authorization: string } {
   return { Authorization: `Bearer ${session.accessToken}` };
+}
+
+/**
+ * Sesión del administrador de la plataforma: el correo está en PLATFORM_ADMIN_EMAILS de la
+ * ejecución. Se registra la primera vez y después se inicia sesión.
+ */
+export async function platformAdmin(app: NestExpressApplication): Promise<Session> {
+  const email = process.env.PLATFORM_ADMIN_EMAILS!;
+  const password = 'correct horse battery';
+  const signIn = await request(app.getHttpServer()).post('/api/v1/auth/sign-in').send({ email, password });
+  if (signIn.status === 200) return signIn.body as Session;
+  const signUpRes = await request(app.getHttpServer())
+    .post('/api/v1/auth/sign-up')
+    .send({ email, password, name: 'Plataforma' })
+    .expect(201);
+  return signUpRes.body as Session;
 }

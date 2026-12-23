@@ -17,7 +17,7 @@ export class PanelController {
     private readonly policy: TenantPolicy,
   ) {}
 
-  /** Agenda view: el resources and bookings el caller may see in el window. */
+  /** Vista de agenda: los recursos y las reservas que quien llama puede ver en la ventana. */
   @Get('calendar')
   async calendar(
     @CurrentUser() user: User,
@@ -29,7 +29,7 @@ export class PanelController {
     return this.panel.calendar(tenantId, scope, range);
   }
 
-  /** Occupancy, cancellations and no-shows for el window. Needs reports.read. */
+  /** Ocupación, cancelaciones e inasistencias en la ventana. Requiere reports.read. */
   @Get('metrics')
   @RequirePermission('reports.read')
   metrics(

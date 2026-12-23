@@ -2,7 +2,7 @@ import type { RESPONSE_SCHEMAS } from './schemas.js';
 
 type SchemaName = keyof typeof RESPONSE_SCHEMAS;
 
-/** What an operation devuelve on success. `list` wraps el shape in an array. */
+/** Lo que devuelve una operación cuando tiene éxito. `list` envuelve la forma en un arreglo. */
 export interface Success {
   status: number;
   schema?: SchemaName;
@@ -21,9 +21,9 @@ const list = (schema: SchemaName, description: string): Success => ({ status: 20
 const noContent = (description: string): Success => ({ status: 204, description });
 
 /**
- * Uno entry per operation, keyed by el operationId Swagger generates
- * (`<Controller>_<method>`). Summaries and responses live here, not on el
- * controllers, so el API surface can be read in uno place.
+ * Una entrada por operación, con el operationId que genera Swagger como clave
+ * (`<Controller>_<method>`). Los resúmenes y las respuestas viven aquí, no en los
+ * controladores, para que la superficie de la API se pueda leer en un solo lugar.
  */
 export const OPERATIONS: Record<string, OperationDoc> = {
   AuthController_signUp: { summary: 'Crear cuenta', success: created('Session', 'Cuenta creada y sesión iniciada.') },
@@ -51,17 +51,42 @@ export const OPERATIONS: Record<string, OperationDoc> = {
     summary: 'Cambiar políticas de reserva',
     success: ok('Settings', 'Políticas actualizadas.'),
   },
-  TenantsController_suspend: {
-    summary: 'Suspender temporalmente la empresa',
-    success: ok('Tenant', 'Empresa suspendida. Su personal y sus páginas públicas dejan de responder.'),
+  PlatformAdminController_tenants: {
+    summary: 'Negocios de la plataforma (admin)',
+    success: list('AdminTenant', 'Todos los negocios con su estado.'),
   },
-  TenantsController_reactivate: {
-    summary: 'Reactivar la empresa',
-    success: ok('Tenant', 'Empresa activa de nuevo.'),
+  PlatformAdminController_tenant: {
+    summary: 'Un negocio con sus sedes y su personal (admin)',
+    success: ok('AdminTenantDetail', 'Detalle del negocio.'),
   },
-  TenantsController_remove: {
-    summary: 'Baja permanente de la empresa',
-    success: ok('Tenant', 'Empresa dada de baja. Los datos se conservan; la URL queda reservada.'),
+  PlatformAdminController_suspend: {
+    summary: 'Suspender un negocio (admin)',
+    success: ok('Tenant', 'Negocio suspendido: su personal y su página pública dejan de responder.'),
+  },
+  PlatformAdminController_reactivate: {
+    summary: 'Reactivar un negocio (admin)',
+    success: ok('Tenant', 'Negocio activo de nuevo.'),
+  },
+  PlatformAdminController_remove: {
+    summary: 'Eliminar un negocio (admin)',
+    success: ok('Tenant', 'Negocio dado de baja. Los datos se conservan; la URL queda reservada.'),
+  },
+  PlatformAdminController_suspendLocation: {
+    summary: 'Suspender una sede (admin)',
+    success: { status: 200, description: 'Sede suspendida: su personal y sus recursos dejan de atender.' },
+  },
+  PlatformAdminController_reactivateLocation: {
+    summary: 'Reactivar una sede (admin)',
+    success: { status: 200, description: 'Sede activa de nuevo.' },
+  },
+  PlatformAdminController_users: { summary: 'Cuentas de usuario (admin)', success: list('AdminUser', 'Usuarios.') },
+  PlatformAdminController_disable: {
+    summary: 'Deshabilitar una cuenta (admin)',
+    success: { status: 200, description: 'La cuenta ya no puede entrar ni usar la app.' },
+  },
+  PlatformAdminController_enable: {
+    summary: 'Habilitar una cuenta (admin)',
+    success: { status: 200, description: 'La cuenta puede volver a entrar.' },
   },
 
   StaffController_list: { summary: 'Personal de la empresa', success: list('Member', 'Personal.') },

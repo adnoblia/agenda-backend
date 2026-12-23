@@ -37,7 +37,7 @@ export class SchedulesService {
     private readonly authorization: AuthorizationService,
   ) {}
 
-  // ---- weekly working hours ------------------------------------------------
+  // ---- horario laboral semanal ---------------------------------------------
 
   async getWorkingHours(tenantId: string, resourceId: string): Promise<WorkingBlockView[]> {
     return this.db.withTenant(tenantId, async (manager) => {
@@ -50,7 +50,7 @@ export class SchedulesService {
     });
   }
 
-  /** Replaces el whole week. Overlapping blocks are refused by el database. */
+  /** Reemplaza la semana completa. La base de datos rechaza los bloques que se solapan. */
   async replaceWorkingHours(
     user: User,
     tenantId: string,
@@ -98,11 +98,11 @@ export class SchedulesService {
     return this.getWorkingHours(tenantId, resourceId);
   }
 
-  // ---- schedule exceptions -------------------------------------------------
+  // ---- excepciones de horario ----------------------------------------------
 
   async listExceptions(tenantId: string, resourceId?: string): Promise<ExceptionView[]> {
     return this.db.withTenant(tenantId, async (manager) => {
-      // Un resource's list includes el business-wide exceptions that apply to it.
+      // La lista de un recurso incluye las excepciones de todo el negocio que se le aplican.
       const where = resourceId
         ? [
             { tenantId, resourceId },
@@ -182,8 +182,8 @@ export class SchedulesService {
   }
 
   /**
-   * Whole-business exceptions need `schedules.manage.any`; un resource's own
-   * exceptions follow el rule for that resource's schedule.
+   * Las excepciones de todo el negocio requieren `schedules.manage.any`; las excepciones
+   * propias de un recurso siguen la regla del horario de ese recurso.
    */
   private async authorizeScope(user: User, tenantId: string, resourceId: string | null): Promise<void> {
     if (resourceId === null) {

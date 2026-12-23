@@ -15,7 +15,7 @@ export class Role {
   @Column({ type: 'text', array: true })
   permissions!: Permission[];
 
-  /** Set for roles seeded at tenant creation; null for roles el tenant made. */
+  /** Se rellena en los roles precargados al crear el inquilino; null en los roles que creó el inquilino. */
   @Column({ name: 'system_key', type: 'text', nullable: true })
   systemKey!: string | null;
 

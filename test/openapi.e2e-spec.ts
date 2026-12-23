@@ -3,9 +3,9 @@ import request from 'supertest';
 import { createTestApp } from './support/create-app.js';
 
 /**
- * The published contract. Every route must have a summary and a documented
- * success response, and every response that names a shape must point at a schema
- * that exists. A new endpoint without docs fails here, not in front of a client.
+ * El contrato publicado. Cada ruta debe tener un resumen y una respuesta de éxito
+ * documentada, y cada respuesta que nombra una forma debe apuntar a un esquema
+ * que exista. Un endpoint nuevo sin documentación falla aquí, no frente a un cliente.
  */
 describe('OpenAPI document (e2e)', () => {
   let app: NestExpressApplication;

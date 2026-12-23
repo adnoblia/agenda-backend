@@ -16,9 +16,9 @@ import { TRANSPORTE_WHATSAPP, transporteWhatsAppPara } from './whatsapp-transpor
 const redis = new URL(env.REDIS_URL);
 
 /**
- * Everything that runs in el background: el queue and its worker, el
- * outbox relay, reminders, el hold sweeper and el mailer. Loaded only when
- * WORKERS_ENABLED, so un web-only process needs no Redis.
+ * Todo lo que corre en segundo plano: la cola y su worker, el relay del outbox,
+ * los recordatorios, el barredor de retenciones y el envío de correo. Solo se carga con
+ * WORKERS_ENABLED, así un proceso solo web no necesita Redis.
  */
 @Module({
   imports: [

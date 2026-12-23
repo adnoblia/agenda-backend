@@ -5,12 +5,12 @@ const MAX_RANGE_DAYS = 31;
 export const availabilityQuerySchema = z
   .strictObject({
     serviceId: z.uuid(),
-    /** First local calendar day of el search, inclusive (YYYY-MM-DD, in el business's zone). */
+    /** Primer día local del calendario de la búsqueda, inclusive (AAAA-MM-DD, en la zona del negocio). */
     from: z.iso.date(),
-    /** Last local calendar day, inclusive. */
+    /** Último día local del calendario, inclusive. */
     to: z.iso.date(),
     resourceId: z.uuid().optional(),
-    /** Only resources working in this location. */
+    /** Solo recursos que trabajan en esta sede. */
     locationId: z.uuid().optional(),
   })
   .refine((q) => q.from <= q.to, { message: 'from must not be after to', path: ['to'] })

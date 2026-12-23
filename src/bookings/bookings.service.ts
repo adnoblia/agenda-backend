@@ -15,9 +15,10 @@ import { BookableService } from '../services/bookable-service.entity.js';
 import { ResourceService } from '../resources/resource-service.entity.js';
 import { Resource } from '../resources/resource.entity.js';
 import { Customer } from '../customers/customer.entity.js';
-import { TenantPolicy } from '../tenancy/tenant.policy.js';
+import { TenantPolicy, type BookingReadScope } from '../tenancy/tenant.policy.js';
 import { loadResourceInputs } from '../availability/resource-inputs.js';
 import { zoneOf } from '../locations/zone.js';
+import { suspendedLocationIds } from '../locations/suspended-locations.js';
 import { findSlots } from '../availability/engine/slots.js';
 import { Booking, type BookingSource } from './booking.entity.js';
 import { canTransition, type BookingStatus } from './booking-state.js';
@@ -33,6 +34,8 @@ export interface BookingView {
   serviceId: string;
   customerId: string;
   customerName: string | null;
+  /** Solo en las respuestas de la agenda del personal. */
+  customerPhone?: string | null;
   startsAt: string;
   endsAt: string;
   holdExpiresAt: string | null;
@@ -46,7 +49,7 @@ export interface BookingView {
   lateCancellation: boolean;
 }
 
-/** `manageToken` is returned once, at creation. It is null on an idempotent replay. */
+/** `manageToken` se devuelve una sola vez, al crear. Es null en una repetición idempotente. */
 export interface CreatedBooking {
   booking: BookingView;
   manageToken: string | null;
@@ -67,7 +70,7 @@ interface Reservation {
   idempotencyKey: string | null;
   rescheduledFromId: string | null;
   excludeBookingId?: string;
-  /** Which message to send for this booking once it is placed (none for holds). */
+  /** Qué mensaje enviar para esta reserva una vez creada (ninguno para las retenciones). */
   notify?: OutboxType;
   previous?: { bookingId: string; startsAt: Date; endsAt: Date };
 }
@@ -99,6 +102,13 @@ function tokenMatches(storedHash: string | null, presented: string | undefined):
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Sin teléfono no hay WhatsApp: se exige si el negocio lo pide o si el servicio cobra por adelantado. */
+function assertPhoneRule(loaded: Pick<Loaded, 'settings' | 'service'>, phone: string | undefined): void {
+  if (!phone && (loaded.settings.requireCustomerPhone || loaded.service.requiresPayment)) {
+    throw new DomainError('PHONE_REQUIRED', 'Necesitamos tu número de WhatsApp para confirmar la reserva', 422);
+  }
+}
+
 @Injectable()
 export class BookingsService {
   constructor(
@@ -108,9 +118,9 @@ export class BookingsService {
     private readonly outbox: OutboxService,
   ) {}
 
-  // ---- public (anonymous client, identified by el manage token) -----------
+  // ---- público (cliente anónimo, identificado por el token de gestión) ---------
 
-  /** Places un hold: el slot is kept for `holdMinutes`, then el client confirms. */
+  /** Crea una retención: el horario se guarda durante `holdMinutes` y luego el cliente confirma. */
   async holdForClient(
     tenantId: string,
     input: PublicBooking,
@@ -124,6 +134,7 @@ export class BookingsService {
     try {
       return await this.db.withTenant(tenantId, async (manager) => {
         const loaded = await this.load(manager, tenantId, input.serviceId, input.resourceId);
+        assertPhoneRule(loaded, input.customer.phone);
         const { token, hash } = generateManageToken();
         const now = new Date();
         const customerId = await this.upsertCustomer(manager, tenantId, input.customer);
@@ -154,7 +165,7 @@ export class BookingsService {
     }
   }
 
-  /** El client accepts el hold. It becomes confirmed, or pending if el business confirms by hand. */
+  /** El cliente acepta la retención. Pasa a confirmada, o a pendiente si el negocio confirma a mano. */
   async confirmForClient(tenantId: string, bookingId: string, token: string | undefined): Promise<BookingView> {
     return this.db.withTenant(tenantId, async (manager) => {
       const booking = await this.findForClient(manager, tenantId, bookingId, token);
@@ -168,8 +179,12 @@ export class BookingsService {
         await this.transition(manager, booking, 'expired', null, 'hold_expired', {});
         throw new DomainError('HOLD_EXPIRED', 'The reservation hold has expired. Choose the time again.', 422);
       }
-      const target: BookingStatus = settings.autoConfirm ? 'confirmed' : 'pending';
-      await this.transition(manager, booking, target, null, 'confirm', {});
+      const service = await manager.findOneByOrFail(BookableService, { id: booking.serviceId, tenantId });
+      // Un servicio que pide pago nunca se confirma solo: queda pendiente hasta que llegue el comprobante.
+      const target: BookingStatus = settings.autoConfirm && !service.requiresPayment ? 'confirmed' : 'pending';
+      await this.transition(manager, booking, target, null, 'confirm', {}, {
+        announce: target === 'pending' && service.requiresPayment ? 'booking.payment_requested' : undefined,
+      });
       return this.view(manager, booking);
     });
   }
@@ -200,7 +215,7 @@ export class BookingsService {
     });
   }
 
-  /** Moves an open booking to un new start time. El old slot is freed in el same transaction. */
+  /** Mueve una reserva abierta a un nuevo horario de inicio. El horario anterior se libera en la misma transacción. */
   async rescheduleForClient(
     tenantId: string,
     bookingId: string,
@@ -232,11 +247,11 @@ export class BookingsService {
     });
   }
 
-  // ---- staff ----------------------------------------------------------------
+  // ---- personal ---------------------------------------------------------------
 
   async list(
     tenantId: string,
-    scope: { all: true } | { all: false; membershipId: string },
+    scope: BookingReadScope,
     query: { from: string; to: string; resourceId?: string },
   ): Promise<BookingView[]> {
     return this.db.withTenant(tenantId, async (manager) => {
@@ -250,13 +265,13 @@ export class BookingsService {
         },
         order: { startsAt: 'ASC' },
       });
-      return this.viewsWithCustomers(manager, rows);
+      return this.viewsWithCustomers(manager, rows, scope.contact);
     });
   }
 
   async getForStaff(
     tenantId: string,
-    scope: { all: true } | { all: false; membershipId: string },
+    scope: BookingReadScope,
     bookingId: string,
   ): Promise<BookingView> {
     return this.db.withTenant(tenantId, async (manager) => {
@@ -264,7 +279,7 @@ export class BookingsService {
       if (!booking) throw new NotFoundException('Booking not found');
       const visible = await this.visibleResourceIds(manager, tenantId, scope, booking.resourceId);
       if (visible.length === 0) throw new NotFoundException('Booking not found');
-      return (await this.viewsWithCustomers(manager, [booking]))[0]!;
+      return (await this.viewsWithCustomers(manager, [booking], scope.contact))[0]!;
     });
   }
 
@@ -275,6 +290,7 @@ export class BookingsService {
         tenantId,
         async (manager) => {
           const loaded = await this.load(manager, tenantId, input.serviceId, input.resourceId);
+          if (input.customer) assertPhoneRule(loaded, input.customer.phone);
           const customerId =
             input.customerId !== undefined
               ? await this.verificarClienteAlcanzable(manager, tenantId, input.customerId)
@@ -294,7 +310,7 @@ export class BookingsService {
             idempotencyKey: null,
             rescheduledFromId: null,
           });
-          return this.view(manager, booking);
+          return this.view(manager, booking, true);
         },
         user.id,
       );
@@ -304,15 +320,21 @@ export class BookingsService {
   }
 
   async confirmForStaff(user: User, tenantId: string, bookingId: string): Promise<BookingView> {
-    return this.staffAction(user, tenantId, bookingId, async (manager, booking) => {
-      await this.transition(manager, booking, 'confirmed', user.id, 'confirm', {});
-    });
+    return this.staffAction(
+      user,
+      tenantId,
+      bookingId,
+      async (manager, booking) => {
+        await this.transition(manager, booking, 'confirmed', user.id, 'confirm', {});
+      },
+      'confirm',
+    );
   }
 
   async cancelForStaff(user: User, tenantId: string, bookingId: string, input: Cancel): Promise<BookingView> {
     return this.staffAction(user, tenantId, bookingId, async (manager, booking, settings) => {
       const now = new Date();
-      // Staff may cancel late; el booking records that it was un late cancellation.
+      // El personal puede cancelar tarde; la reserva registra que fue una cancelación tardía.
       const late = booking.startsAt.getTime() - settings.cancelFreeUntilHours * 60 * MINUTE <= now.getTime();
       await this.transition(manager, booking, 'cancelled', user.id, 'cancel', {
         cancelReason: input.reason ?? null,
@@ -349,7 +371,7 @@ export class BookingsService {
         async (manager) => {
           const current = await this.lockBooking(manager, tenantId, bookingId);
           const settings = await manager.findOneByOrFail(TenantSettings, { tenantId });
-          return this.move(manager, tenantId, current, input.startsAt, user.id, settings.autoConfirm);
+          return this.move(manager, tenantId, current, input.startsAt, user.id, settings.autoConfirm, true);
         },
         user.id,
       );
@@ -359,32 +381,34 @@ export class BookingsService {
     }
   }
 
-  // ---- compartido machinery -----------------------------------------------------
+  // ---- maquinaria compartida -------------------------------------------------
 
-  /** Runs un status change on un booking el caller may manage, under un row lock. */
+  /** Ejecuta un cambio de estado en una reserva que quien llama puede gestionar, con la fila bloqueada. */
   private async staffAction(
     user: User,
     tenantId: string,
     bookingId: string,
     change: (manager: EntityManager, booking: Booking, settings: TenantSettings) => Promise<void>,
+    capability: 'manage' | 'confirm' = 'manage',
   ): Promise<BookingView> {
     const row = await this.loadBookingRow(tenantId, bookingId);
-    await this.authorization.authorize(TenantPolicy, 'canManageBooking', user, tenantId, row.resourceId);
+    const method = capability === 'confirm' ? 'canConfirmBooking' : 'canManageBooking';
+    await this.authorization.authorize(TenantPolicy, method, user, tenantId, row.resourceId);
     return this.db.withTenant(
       tenantId,
       async (manager) => {
         const booking = await this.lockBooking(manager, tenantId, bookingId);
         const settings = await manager.findOneByOrFail(TenantSettings, { tenantId });
         await change(manager, booking, settings);
-        return this.view(manager, booking);
+        return this.view(manager, booking, true);
       },
       user.id,
     );
   }
 
   /**
-   * Cancels el current booking and books el new time, in uno transaction.
-   * El new slot is checked exactly like un fresh booking.
+   * Cancela la reserva actual y reserva el nuevo horario, en una sola transacción.
+   * El nuevo horario se verifica exactamente igual que una reserva nueva.
    */
   private async move(
     manager: EntityManager,
@@ -393,6 +417,7 @@ export class BookingsService {
     startsAt: string,
     actorId: string | null,
     autoConfirm: boolean,
+    contact = false,
   ): Promise<CreatedBooking> {
     if (!['pending', 'confirmed', 'hold'].includes(current.status)) {
       throw new DomainError('INVALID_TRANSITION', `A ${current.status} booking cannot be moved`, 422);
@@ -410,7 +435,7 @@ export class BookingsService {
       serviceId: current.serviceId,
       customerId: current.customerId,
       startMs: Date.parse(startsAt),
-      status: autoConfirm ? 'confirmed' : 'pending',
+      status: autoConfirm && !loaded.service.requiresPayment ? 'confirmed' : 'pending',
       holdExpiresAt: null,
       source: current.source,
       actorId,
@@ -418,16 +443,17 @@ export class BookingsService {
       tokenHash: hash,
       idempotencyKey: null,
       rescheduledFromId: current.id,
-      notify: 'booking.rescheduled',
+      notify: loaded.service.requiresPayment ? undefined : 'booking.rescheduled',
       previous: { bookingId: current.id, startsAt: current.startsAt, endsAt: current.endsAt },
     });
-    return { booking: await this.view(manager, booking), manageToken: token };
+    return { booking: await this.view(manager, booking, contact), manageToken: token };
   }
 
   /**
-   * El uno place un booking is created. Every rule runs here, inside el
-   * caller's transaction: el slot is still free by el engine's rules, el
-   * customer is under their limit, and el exclusion constraint has el last word.
+   * El único lugar donde se crea una reserva. Todas las reglas se ejecutan aquí,
+   * dentro de la transacción de quien llama: el horario sigue libre según las reglas
+   * del motor, el cliente está por debajo de su límite y la restricción de exclusión
+   * tiene la última palabra.
    */
   private async reserve(manager: EntityManager, loaded: Loaded, r: Reservation): Promise<Booking> {
     const now = new Date();
@@ -436,7 +462,7 @@ export class BookingsService {
 
     if (Number.isNaN(startMs)) throw new DomainError('INVALID_START', 'Invalid start time', 422);
 
-    // Holds that ran out still sit in el table until swept: free them before checking.
+    // Las retenciones vencidas siguen en la tabla hasta que se barren: se liberan antes de verificar.
     await this.expireStaleHolds(manager, r.tenantId, r.resourceId);
     await this.assertSlotIsBookable(manager, loaded, startMs, now, r.excludeBookingId);
     await this.assertCustomerUnderLimit(manager, loaded.settings, r.customerId);
@@ -485,7 +511,14 @@ export class BookingsService {
     });
 
     const notify: OutboxType | undefined =
-      r.notify ?? (r.status === 'confirmed' ? 'booking.confirmed' : r.status === 'pending' ? 'booking.requested' : undefined);
+      r.notify ??
+      (r.status === 'confirmed'
+        ? 'booking.confirmed'
+        : r.status === 'pending'
+          ? loaded.service.requiresPayment
+            ? 'booking.payment_requested'
+            : 'booking.requested'
+          : undefined);
     if (notify && r.status !== 'hold') {
       await this.outbox.record(manager, {
         tenantId: r.tenantId,
@@ -544,7 +577,7 @@ export class BookingsService {
     settings: TenantSettings,
     customerId: string,
   ): Promise<void> {
-    // Lock el customer row: two concurrent bookings for uno customer must count each other.
+    // Se bloquea la fila del cliente: dos reservas simultáneas de un mismo cliente deben contarse mutuamente.
     await manager.query(`SELECT id FROM customers WHERE id = $1 FOR UPDATE`, [customerId]);
     const [{ count }] = (await manager.query(
       `SELECT count(*)::int AS count FROM bookings
@@ -561,7 +594,7 @@ export class BookingsService {
   }
 
   private async expireStaleHolds(manager: EntityManager, tenantId: string, resourceId: string): Promise<void> {
-    // UPDATE ... RETURNING comes back as [rows, rowCount] from el driver.
+    // UPDATE ... RETURNING vuelve del driver como [filas, cantidadFilas].
     const [expired] = (await manager.query(
       `UPDATE bookings SET status = 'expired', updated_at = now()
         WHERE tenant_id = $1 AND resource_id = $2 AND status = 'hold' AND hold_expires_at <= now()
@@ -580,6 +613,7 @@ export class BookingsService {
     actorId: string | null,
     action: string,
     patch: Partial<Pick<Booking, 'cancelReason' | 'cancelledBy' | 'lateCancellation'>>,
+    options: { announce?: OutboxType } = {},
   ): Promise<void> {
     if (!canTransition(booking.status, to)) {
       throw new DomainError(
@@ -592,12 +626,13 @@ export class BookingsService {
     await manager.update(Booking, { id: booking.id, tenantId: booking.tenantId }, { status: to, ...patch });
     await this.event(manager, booking.tenantId, booking.id, actorId, action, from, to, {});
 
-    // Un move cancels el old booking, but el customer hears about it as un reschedule, not un cancellation.
+    // Un movimiento cancela la reserva anterior, pero el cliente lo recibe como reprogramación, no como cancelación.
     const announce: OutboxType | null =
-      to === 'confirmed' ? 'booking.confirmed'
+      options.announce ??
+      (to === 'confirmed' ? 'booking.confirmed'
       : to === 'pending' ? 'booking.requested'
       : to === 'cancelled' && action !== 'reschedule_out' ? 'booking.cancelled'
-      : null;
+      : null);
     if (announce) {
       await this.outbox.record(manager, {
         tenantId: booking.tenantId,
@@ -608,7 +643,7 @@ export class BookingsService {
     }
     await this.audit.record(manager, {
       tenantId: booking.tenantId,
-      // Anonymous clients act without an account: their changes carry no actor.
+      // Los clientes anónimos actúan sin cuenta: sus cambios no llevan actor.
       actorUserId: actorId,
       entity: 'booking',
       entityId: booking.id,
@@ -651,6 +686,9 @@ export class BookingsService {
       where: { id: resourceId, tenantId, active: true, acceptsBookings: true },
     });
     if (!resource) throw new DomainError('RESOURCE_UNAVAILABLE', 'That resource does not take bookings', 422);
+    if (resource.locationId && (await suspendedLocationIds(manager, tenantId)).has(resource.locationId)) {
+      throw new DomainError('RESOURCE_UNAVAILABLE', 'That resource does not take bookings', 422);
+    }
 
     const link = await manager.findOne(ResourceService, { where: { resourceId, serviceId, tenantId } });
     if (!link) throw new DomainError('SERVICE_NOT_OFFERED', 'That resource does not offer that service', 422);
@@ -667,7 +705,7 @@ export class BookingsService {
     };
   }
 
-  /** Resolves un public business URL to its tenant id. Unknown or suspended businesses are 404. */
+  /** Resuelve la URL pública de un negocio a su id de inquilino. Los negocios desconocidos o suspendidos dan 404. */
   async tenantIdForSlug(slug: string): Promise<string> {
     const tenant = await this.db.global((manager) =>
       manager.findOne(Tenant, { where: { slug, status: 'active' }, select: { id: true } }),
@@ -677,8 +715,8 @@ export class BookingsService {
   }
 
   /**
-   * Bookings reuse un customer already known by email. Their name and email are kept,
-   * but el WhatsApp number given with this booking is el uno reminders go to.
+   * Las reservas reutilizan un cliente ya conocido por su correo. Se conservan su nombre
+   * y su correo, pero el número de WhatsApp dado con esta reserva es al que van los recordatorios.
    */
   private async upsertCustomer(
     manager: EntityManager,
@@ -688,7 +726,7 @@ export class BookingsService {
     if (details.email) {
       const existing = await manager.findOne(Customer, { where: { tenantId, email: details.email } });
       if (existing) {
-        if (existing.phone !== details.phone) {
+        if (details.phone && existing.phone !== details.phone) {
           await manager.update(Customer, { id: existing.id, tenantId }, { phone: details.phone });
         }
         return existing.id;
@@ -700,14 +738,14 @@ export class BookingsService {
       tenantId,
       name: details.name,
       email: details.email ?? null,
-      phone: details.phone,
+      phone: details.phone ?? null,
       notes: null,
       userId: null,
     });
     return id;
   }
 
-  /** El personal solo puede reservar un un cliente existente si su número de WhatsApp es utilizable. */
+  /** El personal solo puede reservar a un cliente existente si su número de WhatsApp es utilizable. */
   private async verificarClienteAlcanzable(manager: EntityManager, tenantId: string, customerId: string): Promise<string> {
     const customer = await manager.findOneByOrFail(Customer, { id: customerId, tenantId });
     if (!customer.phone || !normalizarTelefonoWhatsApp(customer.phone)) {
@@ -732,7 +770,7 @@ export class BookingsService {
       .where('b.id = :id AND b.tenantId = :tenantId', { id: bookingId, tenantId })
       .setLock('pessimistic_write')
       .getOne();
-    // Un wrong token and un missing booking look el same from outside.
+    // Un token incorrecto y una reserva inexistente se ven igual desde afuera.
     if (!booking || !tokenMatches(booking.manageTokenHash, token)) {
       throw new NotFoundException('Booking not found');
     }
@@ -756,7 +794,7 @@ export class BookingsService {
       });
   }
 
-  /** Resources el caller can see bookings for: all of them, or only their own agenda. */
+  /** Recursos cuyas reservas puede ver quien llama: todos, o solo su propia agenda. */
   private async visibleResourceIds(
     manager: EntityManager,
     tenantId: string,
@@ -780,17 +818,26 @@ export class BookingsService {
     });
   }
 
-  private async view(manager: EntityManager, booking: Booking): Promise<BookingView> {
-    return (await this.viewsWithCustomers(manager, [booking]))[0]!;
+  private async view(manager: EntityManager, booking: Booking, contact = false): Promise<BookingView> {
+    return (await this.viewsWithCustomers(manager, [booking], contact))[0]!;
   }
 
-  private async viewsWithCustomers(manager: EntityManager, bookings: Booking[]): Promise<BookingView[]> {
+  /**
+   * `contact` agrega el teléfono del cliente: solo lo ven quienes gestionan la agenda
+   * (la respuesta pública nunca lo incluye).
+   */
+  private async viewsWithCustomers(
+    manager: EntityManager,
+    bookings: Booking[],
+    contact = false,
+  ): Promise<BookingView[]> {
     if (bookings.length === 0) return [];
     const customers = await manager.find(Customer, {
       where: { id: In(bookings.map((b) => b.customerId)) },
-      select: { id: true, name: true },
+      select: { id: true, name: true, phone: true },
     });
     const names = new Map(customers.map((c) => [c.id, c.name]));
+    const phones = new Map(customers.map((c) => [c.id, c.phone]));
     return bookings.map((b) => ({
       id: b.id,
       status: b.status,
@@ -798,6 +845,7 @@ export class BookingsService {
       serviceId: b.serviceId,
       customerId: b.customerId,
       customerName: names.get(b.customerId) ?? null,
+      ...(contact && { customerPhone: phones.get(b.customerId) ?? null }),
       startsAt: b.startsAt.toISOString(),
       endsAt: b.endsAt.toISOString(),
       holdExpiresAt: b.holdExpiresAt?.toISOString() ?? null,
@@ -812,7 +860,7 @@ export class BookingsService {
     }));
   }
 
-  /** Maps an exclusion-constraint refusal (someone else got there first) to un clean 409. */
+  /** Convierte el rechazo de la restricción de exclusión (otra persona llegó primero) en un 409 limpio. */
   private slotError(error: unknown): unknown {
     if (isPgError(error, PG_EXCLUSION_VIOLATION)) {
       return new DomainError('SLOT_TAKEN', 'That time was just booked by someone else', 409);

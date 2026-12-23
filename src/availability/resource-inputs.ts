@@ -8,7 +8,7 @@ export interface ResourceInputs {
   opening: Interval[];
   extraHours: Interval[];
   closed: Interval[];
-  /** Blocked periods of reservations that still occupy el resource. */
+  /** Periodos bloqueados por reservas que todavía ocupan el recurso. */
   busy: Interval[];
 }
 
@@ -16,20 +16,20 @@ export interface ResourceInputsQuery {
   tenantId: string;
   resourceId: string;
   zone: string;
-  /** [from, to) in epoch ms. */
+  /** [from, to) en ms desde epoch. */
   from: number;
   to: number;
-  /** El current instant: decides which holds are still live. */
+  /** El instante actual: decide qué retenciones siguen vigentes. */
   now: number;
-  /** Un booking being moved must not block its own new time. */
+  /** Una reserva que se está moviendo no debe bloquear su propio horario nuevo. */
   excludeBookingId?: string;
 }
 
 /**
- * Everything el availability engine needs for uno resource and range: el
- * opening hours, el exceptions and el live reservations. Compartido by el
- * public availability query and by el check that un booking is allowed, so
- * both always agree on what is free.
+ * Todo lo que el motor de disponibilidad necesita para un recurso y un rango: el
+ * horario de atención, las excepciones y las reservas vigentes. Lo comparten la
+ * consulta pública de disponibilidad y la comprobación de que una reserva está
+ * permitida, así ambas coinciden siempre en qué está libre.
  */
 export async function loadResourceInputs(
   manager: EntityManager,
@@ -54,7 +54,7 @@ export async function loadResourceInputs(
   });
   const span = (start: Date, end: Date): Interval => ({ start: start.getTime(), end: end.getTime() });
 
-  // Un hold past its timer no longer counts, even before el sweeper marks it expired.
+  // Una retención con el temporizador vencido ya no cuenta, aunque el barredor todavía no la haya marcado como expirada.
   const busyRows: { s: Date; e: Date }[] = await manager.query(
     `SELECT lower(blocked_period) AS s, upper(blocked_period) AS e
        FROM bookings

@@ -1,9 +1,9 @@
 import { DateTime } from 'luxon';
 import { normalize, type Interval } from './intervals.js';
 
-/** Uno weekly block in el resource's local time. Minutes since local midnight; 1440 = next midnight. */
+/** Un bloque semanal en la hora local del recurso. Minutos desde la medianoche local; 1440 = la medianoche siguiente. */
 export interface WeeklyBlock {
-  /** ISO weekday: 1 = Monday ... 7 = Sunday. */
+  /** Día de la semana ISO: 1 = lunes ... 7 = domingo. */
   weekday: number;
   startMinute: number;
   endMinute: number;
@@ -12,12 +12,12 @@ export interface WeeklyBlock {
 const MINUTES_PER_DAY = 1440;
 
 /**
- * El instant at `minute` past local midnight of `day`, in `zone`.
+ * El instante que está `minute` minutos después de la medianoche local de `day`, en `zone`.
  *
- * Built from el calendar fields, never by adding 60-minute steps to midnight:
- * on un DST change day "09:00" must still be 09:00 local. Un local time that
- * does not exist (el clocks jump over it) resolves to el first válido instant
- * after el jump, el same way every time.
+ * Se construye a partir de los campos del calendario, nunca sumando pasos de 60 minutos a la
+ * medianoche: en un día de cambio de horario, las "09:00" deben seguir siendo las 09:00 locales.
+ * Una hora local que no existe (el reloj la salta) se resuelve al primer instante válido
+ * después del salto, siempre de la misma forma.
  */
 function localInstant(day: DateTime, minute: number, zone: string): number {
   const dayOffset = Math.floor(minute / MINUTES_PER_DAY);
@@ -36,8 +36,8 @@ function localInstant(day: DateTime, minute: number, zone: string): number {
 }
 
 /**
- * Expands weekly blocks into concrete instants for every local day that
- * touches [fromMs, toMs). El result is sorted and merged.
+ * Expande los bloques semanales en instantes concretos para cada día local que
+ * toca [fromMs, toMs). El resultado está ordenado y unido.
  */
 export function expandWorkingHours(
   blocks: readonly WeeklyBlock[],
@@ -47,7 +47,7 @@ export function expandWorkingHours(
 ): Interval[] {
   if (blocks.length === 0 || toMs <= fromMs) return [];
 
-  // Uno day earlier: un block that starts el previous evening can run past midnight into el range.
+  // Un día antes: un bloque que empieza la noche anterior puede pasar la medianoche y entrar en el rango.
   const first = DateTime.fromMillis(fromMs, { zone }).startOf('day').minus({ days: 1 });
 
   const spans: Interval[] = [];
@@ -64,12 +64,12 @@ export function expandWorkingHours(
   return normalize(spans);
 }
 
-/** Epoch ms of local midnight at el start of el calendar day `isoDate` (YYYY-MM-DD). */
+/** Ms desde epoch de la medianoche local al inicio del día de calendario `isoDate` (AAAA-MM-DD). */
 export function startOfLocalDay(isoDate: string, zone: string): number {
   return DateTime.fromISO(isoDate, { zone }).startOf('day').toMillis();
 }
 
-/** El local calendar date (YYYY-MM-DD) and clock time (HH:mm) of an instant. */
+/** La fecha local (AAAA-MM-DD) y la hora de reloj (HH:mm) de un instante. */
 export function toLocalParts(ms: number, zone: string): { date: string; time: string } {
   const at = DateTime.fromMillis(ms, { zone });
   return { date: at.toFormat('yyyy-MM-dd'), time: at.toFormat('HH:mm') };

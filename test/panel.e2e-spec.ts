@@ -18,7 +18,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
 
   const api = () => request(app.getHttpServer());
 
-  /** One resource working Monday 09:00-13:00 (240 minutes), one 30-minute service. */
+  /** Un recurso que trabaja los lunes de 09:00 a 13:00 (240 minutos) y un servicio de 30 minutos. */
   async function setUp(owner: Session) {
     const suffix = uniqueSuffix();
     const created = await api()
@@ -74,7 +74,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     const owner = await signUp(app, 'metrics-owner');
     const s = await setUp(owner);
 
-    // 30 minutes booked, and one booking that was cancelled.
+    // 30 minutos reservados, y una reserva que se canceló.
     await book(s, owner, '2027-01-04T09:00:00-03:00');
     const cancelled = await book(s, owner, '2027-01-04T10:00:00-03:00');
     await api()
@@ -87,7 +87,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     expect(res.body.bookedMinutes).toBe(30);
     expect(res.body.openMinutes).toBe(240);
     expect(res.body.occupancy).toBe(0.125);
-    // One cancelled out of two bookings that were requested or confirmed.
+    // Una cancelada de dos reservas que se solicitaron o se confirmaron.
     expect(res.body.cancellationRate).toBe(0.5);
     expect(res.body.noShowRate).toBe(0);
     expect(res.body.counts).toMatchObject({ confirmed: 1, cancelled: 1 });
@@ -111,11 +111,11 @@ describe('Panel: calendar and metrics (e2e)', () => {
     expect(res.body.openMinutes).toBe(180);
   });
 
-  it('needs reports.read: a professional is refused the metrics', async () => {
+  it('needs reports.read: an employee is refused the metrics', async () => {
     const owner = await signUp(app, 'metrics-pro-owner');
     const s = await setUp(owner);
     const pro = await signUp(app, 'metrics-pro');
-    await addStaff(app, owner, s.business, pro, 'Profesional');
+    await addStaff(app, owner, s.business, pro, 'Empleado');
 
     await api().get(`/api/v1/tenants/${s.tenantId}/metrics?${RANGE}`).set(bearer(pro)).expect(403);
     await api().get(`/api/v1/tenants/${s.tenantId}/metrics?${RANGE}`).set(bearer(owner)).expect(200);
@@ -134,7 +134,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     const owner = await signUp(app, 'calendar-owner');
     const s = await setUp(owner);
     const pro = await signUp(app, 'calendar-pro');
-    const proMembership = await addStaff(app, owner, s.business, pro, 'Profesional');
+    const proMembership = await addStaff(app, owner, s.business, pro, 'Empleado');
 
     const proResource = await api()
       .post(`/api/v1/tenants/${s.tenantId}/resources`)
@@ -155,7 +155,7 @@ describe('Panel: calendar and metrics (e2e)', () => {
     await book(s, owner, '2027-01-04T09:00:00-03:00');
     await api()
       .post(`/api/v1/tenants/${s.tenantId}/bookings`)
-      .set(bearer(pro))
+      .set(bearer(owner))
       .send({ serviceId: s.serviceId, resourceId: proResource.body.id, startsAt: '2027-01-04T10:00:00-03:00', customer: { phone: '+5491155550100', name: 'Mía' } })
       .expect(201);
 

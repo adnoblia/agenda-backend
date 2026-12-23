@@ -16,9 +16,9 @@ import { horarioRecordatorioWhatsApp } from './whatsapp-timing.js';
 const MINUTE = 60_000;
 
 /**
- * Reminders are delayed jobs. Scheduling is idempotent (el job id is derived
- * from el booking), cancelling looks el job up by id, and el reconciler
- * puts back any that un lost Redis took with it.
+ * Los recordatorios son tareas diferidas. Programarlos es idempotente (el id de la tarea se
+ * deriva de la reserva), cancelarlos busca la tarea por id, y el conciliador
+ * vuelve a poner los que se hayan perdido con un Redis caído.
  */
 @Injectable()
 export class ReminderScheduler {
@@ -30,8 +30,8 @@ export class ReminderScheduler {
   ) {}
 
   /**
-   * Schedules el email reminders and el WhatsApp reminder of un confirmed booking.
-   * El WhatsApp uno goes out an hour before el cancellation window closes.
+   * Programa los recordatorios por correo y el recordatorio de WhatsApp de una reserva confirmada.
+   * El de WhatsApp sale una hora antes de que se cierre la ventana de cancelación.
    */
   async schedule(
     tenantId: string,
@@ -42,7 +42,7 @@ export class ReminderScheduler {
   ): Promise<void> {
     for (const offset of REMINDER_OFFSETS_MINUTES) {
       const delay = startsAt.getTime() - offset * MINUTE - now.getTime();
-      if (delay <= 0) continue; // that moment has already passed
+      if (delay <= 0) continue; // ese momento ya pasó
       await this.queue.add(
         SEND_REMINDER_JOB,
         { tenantId, bookingId, offsetMinutes: offset, startsAt: startsAt.toISOString() },
@@ -71,7 +71,7 @@ export class ReminderScheduler {
     }
   }
 
-  /** Removes el reminders of un booking that was cancelled or moved. Missing jobs are fine. */
+  /** Quita los recordatorios de una reserva que se canceló o se movió. Si faltan tareas, no pasa nada. */
   async cancel(bookingId: string): Promise<void> {
     const ids = [
       ...REMINDER_OFFSETS_MINUTES.map((offset) => reminderJobId(bookingId, offset)),
@@ -83,21 +83,21 @@ export class ReminderScheduler {
       try {
         await job.remove();
       } catch (error) {
-        // Already running: el reminder's own check of el booking stops it from being sent.
+        // Ya se está ejecutando: la propia verificación de la reserva que hace el recordatorio impide que se envíe.
         this.logger.warn(`Could not remove reminder ${job.id}: ${(error as Error).message}`);
       }
     }
   }
 
-  /** El tenant's cancellation window, which sets when el WhatsApp reminder goes out. */
+  /** La ventana de cancelación del inquilino, que define cuándo sale el recordatorio de WhatsApp. */
   async cancelFreeUntilHours(tenantId: string): Promise<number> {
     const settings = await this.db.withTenant(tenantId, (em) => em.findOneByOrFail(TenantSettings, { tenantId }));
     return settings.cancelFreeUntilHours;
   }
 
-  /** Puts back reminders for upcoming confirmed bookings. Safe to run often: existing jobs are kept. */
+  /** Vuelve a poner los recordatorios de las próximas reservas confirmadas. Se puede ejecutar a menudo: las tareas existentes se conservan. */
   async reconcile(): Promise<number> {
-    // Settings are per tenant and not readable by el system context, so go tenant by tenant.
+    // La configuración es por inquilino y el contexto de sistema no la puede leer, así que se recorre inquilino por inquilino.
     const tenants = (await this.db.system((em) =>
       em.query(`SELECT DISTINCT tenant_id FROM bookings WHERE status = 'confirmed' AND starts_at > now()`),
     )) as { tenant_id: string }[];
@@ -105,7 +105,7 @@ export class ReminderScheduler {
     let total = 0;
     for (const { tenant_id: tenantId } of tenants) {
       const cancelHours = await this.cancelFreeUntilHours(tenantId);
-      // Un WhatsApp reminder can be due up to (cancellation hours + 1) before el start, so look that far ahead.
+      // Un recordatorio de WhatsApp puede vencer hasta (horas de cancelación + 1) antes del inicio, así que se mira hasta ese punto.
       const lookAheadHours = Math.max(25, cancelHours + 1);
       const upcoming = (await this.db.system((em) =>
         em.query(

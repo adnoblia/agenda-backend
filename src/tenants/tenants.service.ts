@@ -10,6 +10,7 @@ import { OWNER_SYSTEM_KEY, SEEDED_ROLES } from '../roles/permissions.js';
 import { User } from '../identity/user.entity.js';
 import { Tenant, type TenantStatus } from './tenant.entity.js';
 import { TenantSettings } from './tenant-settings.entity.js';
+import { assertPaymentServicesStillPayable } from './payment-details.js';
 import type { CreateTenant, UpdateSettings, UpdateTenant } from './tenants.schemas.js';
 
 export interface TenantView {
@@ -31,6 +32,11 @@ export interface SettingsView {
   autoConfirm: boolean;
   holdMinutes: number;
   slotGranularityMinutes: number;
+  requireCustomerPhone: boolean;
+  paymentHolder: string | null;
+  paymentAccount: string | null;
+  paymentAlias: string | null;
+  whatsappPhone: string | null;
 }
 
 function toTenantView(tenant: Tenant, status: TenantStatus = tenant.status): TenantView {
@@ -55,6 +61,11 @@ function toSettingsView(settings: TenantSettings): SettingsView {
     autoConfirm: settings.autoConfirm,
     holdMinutes: settings.holdMinutes,
     slotGranularityMinutes: settings.slotGranularityMinutes,
+    requireCustomerPhone: settings.requireCustomerPhone,
+    paymentHolder: settings.paymentHolder,
+    paymentAccount: settings.paymentAccount,
+    paymentAlias: settings.paymentAlias,
+    whatsappPhone: settings.whatsappPhone,
   };
 }
 
@@ -66,8 +77,8 @@ export class TenantsService {
   ) {}
 
   /**
-   * Crea un business and makes `creator` its owner, in uno transaction:
-   * tenant, default settings, el seeded roles and el owner membership.
+   * Crea un negocio y hace de `creator` su propietario, en una sola transacción:
+   * el inquilino, la configuración por defecto, los roles precargados y la membresía del propietario.
    */
   async create(creator: User, input: CreateTenant): Promise<TenantView> {
     const tenantId = randomUUID();
@@ -154,7 +165,7 @@ export class TenantsService {
     );
   }
 
-  /** Temporarily closes el business: its public pages and its staff's access stop until it is reactivated. */
+  /** Cierra temporalmente el negocio: sus páginas públicas y el acceso de su personal se detienen hasta que se reactive. */
   suspend(tenantId: string, actorId: string, reason: string | undefined): Promise<TenantView> {
     return this.changeStatus(tenantId, actorId, ['active'], 'suspended', 'suspend', { reason: reason ?? null });
   }
@@ -164,8 +175,8 @@ export class TenantsService {
   }
 
   /**
-   * Logical deletion: el business and its history stay in el database, but
-   * nothing answers for it again. Its URL stays reserved so it cannot be taken over.
+   * Baja lógica: el negocio y su historial quedan en la base de datos, pero
+   * nada vuelve a responder por él. Su URL queda reservada para que nadie pueda apropiársela.
    */
   async remove(tenantId: string, actorId: string, confirmSlug: string): Promise<TenantView> {
     return this.db.withTenant(
@@ -253,6 +264,7 @@ export class TenantsService {
           action: 'update',
           diff: { ...input },
         });
+        await assertPaymentServicesStillPayable(manager, tenantId);
         const settings = await manager.findOneByOrFail(TenantSettings, { tenantId });
         return toSettingsView(settings);
       },

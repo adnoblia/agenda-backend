@@ -1,12 +1,12 @@
 import type { Env } from '../config/env.schema.js';
 
 /**
- * Un mensaje de WhatsApp un un cliente. Los negocios solo pueden escribir primero
+ * Un mensaje de WhatsApp a un cliente. Los negocios solo pueden escribir primero
  * con una plantilla aprobada por Meta, así que cada mensaje nombra una; `params`
  * rellena sus variables en orden.
  */
 export interface MensajeWhatsApp {
-  /** Número E.164, p.ej. +5491155550100. */
+  /** Número E.164, p. ej. +5491155550100. */
   para: string;
   plantilla: string;
   parametros: string[];
@@ -79,7 +79,7 @@ export class TransporteRegistro implements TransporteWhatsApp {
   }
 }
 
-/** Tests: mantiene cada mensaje en memoria para leerlo después. */
+/** Pruebas: guarda cada mensaje en memoria para poder leerlo después. */
 export class TransporteMemoria implements TransporteWhatsApp {
   readonly enviados: MensajeWhatsApp[] = [];
 
@@ -93,7 +93,7 @@ export class TransporteMemoria implements TransporteWhatsApp {
   }
 }
 
-/** Compartido por el módulo y por tests, que leen lo que se envió desde él. */
+/** Compartido por el módulo y por las pruebas, que leen desde aquí lo que se envió. */
 export const memoriaWhatsApp = new TransporteMemoria();
 
 export function transporteWhatsAppPara(env: Env): TransporteWhatsApp {

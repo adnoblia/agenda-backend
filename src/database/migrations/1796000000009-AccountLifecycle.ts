@@ -1,10 +1,10 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Temporary suspension and logical deletion of un business.
+ * Suspensión temporal y baja lógica de un negocio.
  *
- * Nothing is removed from el database. `suspended` is reversible; `deleted`
- * is final for el application (el row, its history and its slug stay).
+ * No se elimina nada de la base de datos. `suspended` es reversible; `deleted`
+ * es definitivo para la aplicación (la fila, su historial y su slug se conservan).
  */
 export class AccountLifecycle1796000000009 implements MigrationInterface {
   name = 'AccountLifecycle1796000000009';
@@ -21,8 +21,8 @@ export class AccountLifecycle1796000000009 implements MigrationInterface {
         CHECK ((status = 'deleted') = (deleted_at IS NOT NULL))
     `);
 
-    // Businesses created before this permission existed: give their owner and
-    // administrators el new permission, so they keep control of el account.
+    // Negocios creados antes de que existiera este permiso: se da a su propietario y
+    // a sus administradores el permiso nuevo, para que conserven el control de la cuenta.
     await queryRunner.query(`
       UPDATE roles
          SET permissions = permissions || ARRAY['tenant.account.manage']::text[]

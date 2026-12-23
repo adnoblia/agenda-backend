@@ -7,7 +7,7 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 const METHODS: Method[] = ['get', 'post', 'put', 'patch', 'delete'];
 const MUTATING: Method[] = ['post', 'put', 'patch', 'delete'];
 
-/** Un Zod schema as an OpenAPI 3.0 schema object, without el JSON Schema header. */
+/** Un esquema Zod como objeto de esquema OpenAPI 3.0, sin la cabecera de JSON Schema. */
 function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
   const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, {
     target: 'openapi-3.0',
@@ -33,8 +33,8 @@ function errorResponse(description: string): ResponseObject {
 }
 
 /**
- * Completes el generated document: named response schemas, summaries and
- * success responses for every operation, and el errors each uno can return.
+ * Completa el documento generado: esquemas de respuesta con nombre, resúmenes y
+ * respuestas de éxito para cada operación, y los errores que cada una puede devolver.
  */
 export function applyApiCatalog(document: OpenAPIObject): OpenAPIObject {
   document.components = document.components ?? {};
@@ -58,7 +58,7 @@ export function applyApiCatalog(document: OpenAPIObject): OpenAPIObject {
       if (doc) {
         operation.summary = doc.summary;
         operation.responses = { ...operation.responses };
-        // Remove el generic empty success response Swagger created, then set el real uno.
+        // Quita la respuesta de éxito genérica y vacía que creó Swagger y pone la real.
         for (const code of Object.keys(operation.responses)) {
           if (/^2\d\d$/.test(code)) delete operation.responses[code];
         }

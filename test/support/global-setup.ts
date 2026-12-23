@@ -10,10 +10,14 @@ import { BookingsRowLevelSecurity1796000000007 } from '../../src/database/migrat
 import { Notifications1796000000008 } from '../../src/database/migrations/1796000000008-Notifications.js';
 import { AccountLifecycle1796000000009 } from '../../src/database/migrations/1796000000009-AccountLifecycle.js';
 import { Locations1796000000010 } from '../../src/database/migrations/1796000000010-Locations.js';
+import { ServiceCategory1796000000011 } from '../../src/database/migrations/1796000000011-ServiceCategory.js';
+import { RoleServices1796000000012 } from '../../src/database/migrations/1796000000012-RoleServices.js';
+import { BookingPolicies1796000000013 } from '../../src/database/migrations/1796000000013-BookingPolicies.js';
+import { PlatformLocks1796000000014 } from '../../src/database/migrations/1796000000014-PlatformLocks.js';
 
 /**
- * Brings the e2e database up to date before any suite runs, as the owner role
- * (the application role cannot change the schema). Idempotent.
+ * Pone al día la base de datos de e2e antes de que se ejecute cualquier suite, con el rol
+ * propietario (el rol de la aplicación no puede cambiar el esquema). Idempotente.
  */
 export default async function setup(): Promise<void> {
   const url =
@@ -35,6 +39,10 @@ export default async function setup(): Promise<void> {
       Notifications1796000000008,
       AccountLifecycle1796000000009,
       Locations1796000000010,
+      ServiceCategory1796000000011,
+      RoleServices1796000000012,
+      BookingPolicies1796000000013,
+      PlatformLocks1796000000014,
     ],
     migrationsTableName: 'migrations',
   });

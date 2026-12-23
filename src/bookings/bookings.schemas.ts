@@ -3,11 +3,15 @@ import { normalizarTelefonoWhatsApp } from '../common/validators/phone.js';
 
 const email = z.email().max(254).transform((value) => value.trim().toLowerCase());
 
-/** Las reservas se confirman y se recuerdan en WhatsApp, así que el número es obligatorio y se almacena en forma E.164. */
+/**
+ * Las reservas se confirman y se recuerdan en WhatsApp. El número se almacena en forma E.164.
+ * Si es obligatorio lo decide el negocio (ver BookingsService: PHONE_REQUIRED); aquí solo se valida el formato.
+ */
 const telefonoWhatsApp = z
   .string()
   .trim()
   .transform((value, ctx) => {
+    if (value === '') return undefined;
     const normalizado = normalizarTelefonoWhatsApp(value);
     if (normalizado) return normalizado;
     ctx.addIssue({
@@ -20,7 +24,7 @@ const telefonoWhatsApp = z
 export const customerDetailsSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   email: email.optional(),
-  phone: telefonoWhatsApp,
+  phone: telefonoWhatsApp.optional(),
 });
 export type CustomerDetails = z.infer<typeof customerDetailsSchema>;
 

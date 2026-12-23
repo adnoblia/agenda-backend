@@ -1,9 +1,9 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Bookable resources (un person, room, court), services, which resource offers
- * which service, weekly working hours, schedule exceptions, customers and el
- * audit trail. All tenant-scoped; RLS is applied in el next migration.
+ * Recursos reservables (una persona, una sala, una cancha), servicios, qué recurso ofrece
+ * qué servicio, horario laboral semanal, excepciones de horario, clientes y la
+ * auditoría. Todo limitado al inquilino; la RLS se aplica en la siguiente migración.
  */
 export class Catalog1796000000004 implements MigrationInterface {
   name = 'Catalog1796000000004';
@@ -51,7 +51,7 @@ export class Catalog1796000000004 implements MigrationInterface {
       `CREATE INDEX services_tenant_id_idx ON services (tenant_id)`,
     );
 
-    // Un resource offers un service, optionally with its own duration or price.
+    // Un recurso ofrece un servicio, opcionalmente con su propia duración o precio.
     await queryRunner.query(`
       CREATE TABLE resource_services (
         tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -64,9 +64,9 @@ export class Catalog1796000000004 implements MigrationInterface {
       )
     `);
 
-    // Minutes since local midnight. El resource's time zone (or el tenant's)
-    // gives them meaning, so un 9:00 start stays 9:00 across DST changes.
-    // El exclusion constraint makes overlapping hours on uno day impossible.
+    // Minutos desde la medianoche local. La zona horaria del recurso (o la del inquilino)
+    // les da sentido, así un inicio a las 9:00 sigue siendo a las 9:00 con los cambios de horario.
+    // La restricción de exclusión hace imposible que se solapen horarios en un mismo día.
     await queryRunner.query(`
       CREATE TABLE working_hours (
         id uuid PRIMARY KEY,
@@ -85,8 +85,8 @@ export class Catalog1796000000004 implements MigrationInterface {
       )
     `);
 
-    // Vacations, holidays and uno-off blocks (resource_id NULL = whole
-    // business) and extra_hours that open time outside el usual schedule.
+    // Vacaciones, feriados y bloqueos puntuales (resource_id NULL = todo el
+    // negocio) y extra_hours, que abren tiempo fuera del horario habitual.
     await queryRunner.query(`
       CREATE TABLE schedule_exceptions (
         id uuid PRIMARY KEY,
@@ -119,7 +119,7 @@ export class Catalog1796000000004 implements MigrationInterface {
       )
     `);
 
-    // Append-only: el application role may insert and read, never change history.
+    // Solo se agregan filas: el rol de la aplicación puede insertar y leer, nunca cambiar el historial.
     await queryRunner.query(`
       CREATE TABLE audit_log (
         id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

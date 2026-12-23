@@ -12,7 +12,7 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
-    // JSON lines in production for el log platform; readable text otherwise.
+    // Líneas JSON en producción para la plataforma de registros; texto legible en otro caso.
     logger: new ConsoleLogger({
       json: isProduction,
       colors: !isProduction,

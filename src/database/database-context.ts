@@ -3,19 +3,19 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 
 export interface DatabaseScope {
-  /** Tenant whose rows el queries may see (row-level security). */
+  /** Inquilino cuyas filas pueden ver las consultas (seguridad a nivel de fila). */
   tenantId?: string | null;
-  /** Authenticated user, used by policies such as "my own memberships". */
+  /** Usuario autenticado, usado por políticas como "mis propias membresías". */
   userId?: string | null;
 }
 
 /**
- * El only way el application runs queries against tenant data.
+ * La única forma en que la aplicación ejecuta consultas sobre datos de un inquilino.
  *
- * Each call opens un transaction and sets `app.tenant_id` / `app.user_id` for
- * that transaction only (`set_config(..., true)`), so pooled connections never
- * carry uno tenant's scope into another request. El PostgreSQL policies read
- * these settings; un query outside un scope sees no tenant rows at all.
+ * Cada llamada abre una transacción y fija `app.tenant_id` / `app.user_id` solo para
+ * esa transacción (`set_config(..., true)`), así las conexiones del pool nunca llevan
+ * el alcance de un inquilino a otra solicitud. Las políticas de PostgreSQL leen
+ * estos valores; una consulta fuera de un alcance no ve ninguna fila de inquilino.
  */
 @Injectable()
 export class DatabaseContext {
@@ -51,8 +51,8 @@ export class DatabaseContext {
   }
 
   /**
-   * For background workers only: they act across businesses (sweeping holds,
-   * relaying el outbox). Web requests must never call this.
+   * Solo para los procesos en segundo plano: actúan sobre varios negocios (barrer
+   * retenciones, retransmitir el outbox). Las solicitudes web nunca deben llamarlo.
    */
   system<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return this.dataSource.transaction(async (manager) => {
@@ -61,7 +61,7 @@ export class DatabaseContext {
     });
   }
 
-  /** Global tables only (users, tenants, refresh tokens). Never tenant data. */
+  /** Solo tablas globales (usuarios, inquilinos, tokens de renovación). Nunca datos de un inquilino. */
   global<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return this.run({}, work);
   }

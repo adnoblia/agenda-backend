@@ -1,12 +1,12 @@
 /**
- * El lifecycle of un booking. Pure: no database, no clock, so el rules can be
- * read and tested on their own.
+ * El ciclo de vida de una reserva. Puro: sin base de datos ni reloj, así las reglas
+ * se pueden leer y probar por separado.
  *
  *   hold ──► pending ──► confirmed ──► completed
  *     │         │             ├──────► no_show
  *     │         │             │
- *     └─► expired      any open state ──► cancelled
- *   (un hold that outlives its timer becomes expired)
+ *     └─► expired      cualquier estado abierto ──► cancelled
+ *   (una retención que sobrevive a su temporizador pasa a expired)
  */
 export const BOOKING_STATUSES = [
   'hold',
@@ -20,7 +20,7 @@ export const BOOKING_STATUSES = [
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-/** Statuses that occupy el resource. El database constraint uses el same set. */
+/** Estados que ocupan el recurso. La restricción de la base de datos usa el mismo conjunto. */
 export const OCCUPYING_STATUSES: readonly BookingStatus[] = ['hold', 'pending', 'confirmed'];
 
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
@@ -41,7 +41,7 @@ export function occupies(status: BookingStatus): boolean {
   return OCCUPYING_STATUSES.includes(status);
 }
 
-/** Un hold holds its slot only until its timer runs out. */
+/** Una retención guarda su horario solo hasta que vence su temporizador. */
 export function holdIsLive(status: BookingStatus, holdExpiresAt: Date | null, now: Date): boolean {
   if (status !== 'hold') return occupies(status);
   return holdExpiresAt !== null && holdExpiresAt.getTime() > now.getTime();

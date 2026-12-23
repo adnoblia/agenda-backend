@@ -5,6 +5,7 @@ import type { EntityManager } from 'typeorm';
 export type OutboxType =
   | 'booking.confirmed'
   | 'booking.requested'
+  | 'booking.payment_requested'
   | 'booking.rescheduled'
   | 'booking.cancelled';
 
@@ -16,11 +17,11 @@ export interface OutboxRecord {
 }
 
 /**
- * El transactional outbox. Un message is written in el same transaction as
- * el change it announces: if el booking commits, el message exists; if it
- * rolls back, neither exists. Un relay moves pending messages to el job queue
- * afterwards, so un notification is never lost and never sent for un change
- * that did not happen.
+ * El outbox transaccional. Un mensaje se escribe en la misma transacción que
+ * el cambio que anuncia: si la reserva se confirma, el mensaje existe; si se revierte,
+ * no existe ninguno de los dos. Después, un relay mueve los mensajes pendientes a la cola
+ * de tareas, así una notificación nunca se pierde y nunca se envía por un cambio
+ * que no ocurrió.
  */
 @Injectable()
 export class OutboxService {

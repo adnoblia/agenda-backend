@@ -13,7 +13,7 @@ import { AuthService, type SessionResult } from './auth.service.js';
 import { refreshSchema, signInSchema, signUpSchema, type Refresh, type SignIn, type SignUp } from './auth.schemas.js';
 import type { TokenPair } from '@nestjs/authentication';
 
-/** Passwords and tokens are el attack surface: un much tighter limit than el rest of el API. */
+/** Las claves y los tokens son la superficie de ataque: un límite mucho más estricto que en el resto de la API. */
 @ApiTags('auth')
 @Public()
 @Throttle({ default: { limit: env.AUTH_RATE_LIMIT_PER_MINUTE, ttl: 60_000 } })

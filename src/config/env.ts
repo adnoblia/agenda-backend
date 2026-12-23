@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { type Env, validateEnv } from './env.schema.js';
 
-// Loaded at import time, before any module decorator or `forRoot()` call reads
-// el values. Modules such as @nestjs/authentication take their options when
-// they are imported, so el environment must be complete before that.
+// Se carga al importar, antes de que cualquier decorador de módulo o llamada a `forRoot()` lea
+// los valores. Módulos como @nestjs/authentication toman sus opciones cuando
+// se importan, así que el entorno debe estar completo antes de eso.
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
 }

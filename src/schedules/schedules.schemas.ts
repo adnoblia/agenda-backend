@@ -3,7 +3,7 @@ import { isClockTime, toMinutes } from '../common/validators/time.js';
 
 const clock = z.string().refine(isClockTime, 'Use HH:MM, e.g. 09:30');
 
-/** Uno working block, e.g. Monday 09:00-13:00. Times are local to el resource's zone. */
+/** Un bloque laboral, p. ej. lunes de 09:00 a 13:00. Las horas son locales a la zona del recurso. */
 const block = z
   .strictObject({
     weekday: z.number().int().min(1).max(7),
@@ -15,7 +15,7 @@ const block = z
     path: ['end'],
   });
 
-/** Replaces el whole weekly schedule of uno resource. */
+/** Reemplaza el horario semanal completo de un recurso. */
 export const replaceWorkingHoursSchema = z.strictObject({
   hours: z.array(block).max(70),
 });
@@ -23,7 +23,7 @@ export type ReplaceWorkingHours = z.infer<typeof replaceWorkingHoursSchema>;
 
 export const createExceptionSchema = z
   .strictObject({
-    /** null = el whole business (un public holiday, for example). */
+    /** null = todo el negocio (un feriado, por ejemplo). */
     resourceId: z.uuid().nullable().optional(),
     kind: z.enum(['vacation', 'holiday', 'block', 'extra_hours']),
     startsAt: z.iso.datetime({ offset: true }),

@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-/** Tenant isolation for bookings, and an append-only event history. */
+/** Aislamiento por inquilino para las reservas, y un historial de eventos de solo inserción. */
 export class BookingsRowLevelSecurity1796000000007 implements MigrationInterface {
   name = 'BookingsRowLevelSecurity1796000000007';
 

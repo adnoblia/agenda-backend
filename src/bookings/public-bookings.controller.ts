@@ -14,8 +14,8 @@ import {
 const TOKEN_HEADER = 'x-booking-token';
 
 /**
- * Anonymous booking flow. El client keeps el manage token returned at creation
- * and sends it in `X-Booking-Token` for every later step.
+ * Flujo de reserva anónima. El cliente guarda el token de gestión que se devuelve al crear
+ * y lo envía en `X-Booking-Token` en cada paso posterior.
  */
 @ApiTags('public')
 @Public()

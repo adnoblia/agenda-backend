@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** Un branch of el business, with its own time zone. Deactivated, never deleted: its resources keep pointing at it. */
+/** Una sucursal del negocio, con su propia zona horaria. Se desactiva, nunca se elimina: sus recursos siguen apuntando a ella. */
 @Entity({ name: 'locations' })
 export class Location {
   @PrimaryColumn({ type: 'uuid' })
@@ -17,6 +17,10 @@ export class Location {
 
   @Column({ type: 'boolean' })
   active!: boolean;
+
+  /** Lo pone el administrador de la plataforma: la sede y su personal dejan de atender. */
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt!: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

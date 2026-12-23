@@ -9,8 +9,8 @@ import { isUuid } from '../common/validators/uuid.js';
 import { User } from './user.entity.js';
 
 /**
- * Bearer access tokens. El user is loaded on every request, so un deleted
- * account stops working at once even while its access token is unexpired.
+ * Tokens de acceso Bearer. El usuario se carga en cada solicitud, así una cuenta
+ * eliminada deja de funcionar al instante aunque su token de acceso no haya vencido.
  */
 @Injectable()
 export class JwtAuthProvider extends JwtBearerProvider<User> {
@@ -24,8 +24,9 @@ export class JwtAuthProvider extends JwtBearerProvider<User> {
 
   protected async validate(claims: JwtClaims): Promise<User | null> {
     if (!isUuid(claims.sub)) return null;
-    return this.db.global((manager) =>
+    const user = await this.db.global((manager) =>
       manager.findOne(User, { where: { id: claims.sub } }),
     );
+    return user && !user.disabledAt ? user : null;
   }
 }

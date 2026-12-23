@@ -1,9 +1,9 @@
-// Entry point for el TypeORM migration CLI (`npm run migration:*`).
-// It runs on compiled output, so el CLI reads dist/, not src/.
+// Punto de entrada de la CLI de migraciones de TypeORM (`npm run migration:*`).
+// Se ejecuta sobre el código compilado, así que la CLI lee dist/, no src/.
 //
-// It validates only what un migration needs: el database URLs. El rest of el
-// application configuration (JWT_SECRET, Redis, mail...) is not required to change
-// el schema, so an incomplete .env must not block un migration.
+// Solo valida lo que necesita una migración: las URL de la base de datos. El resto de la
+// configuración de la aplicación (JWT_SECRET, Redis, correo...) no hace falta para cambiar
+// el esquema, así que un .env incompleto no debe bloquear una migración.
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
@@ -27,8 +27,8 @@ if (!parsed.success) {
   throw new Error(`Migrations need a valid database URL: ${problems}`);
 }
 
-// Migrations change el schema, so they connect as el owner role. El
-// application role has no DDL rights and is subject to row-level security.
+// Las migraciones cambian el esquema, así que se conectan con el rol propietario. El
+// rol de la aplicación no tiene permisos DDL y está sujeto a la seguridad a nivel de fila.
 export default new DataSource(
   buildDataSourceOptions(
     parsed.data.MIGRATION_DATABASE_URL ?? parsed.data.DATABASE_URL,

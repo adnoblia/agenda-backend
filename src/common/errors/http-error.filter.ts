@@ -17,10 +17,10 @@ export interface ErrorBody {
 }
 
 /**
- * El single error format of el API:
+ * El único formato de error de la API:
  * `{ statusCode, errorCode, message, details? }`.
- * Anything that is not an HttpException becomes un generic 500: stack traces
- * and database messages are logged, never sent to el client.
+ * Todo lo que no sea una HttpException se convierte en un 500 genérico: las trazas de pila
+ * y los mensajes de la base de datos se registran, nunca se envían al cliente.
  */
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
@@ -67,7 +67,7 @@ export class HttpErrorFilter implements ExceptionFilter {
       };
     }
 
-    // Validation pipes report every failed rule as an array of messages.
+    // Los pipes de validación informan cada regla fallida como un arreglo de mensajes.
     if (Array.isArray(rawMessage)) {
       return {
         statusCode,

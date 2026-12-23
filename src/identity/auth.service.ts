@@ -58,8 +58,8 @@ export class AuthService {
   }
 
   /**
-   * Same answer for an unknown email and un wrong password, after el same
-   * amount of hashing work: el response never reveals which emails exist.
+   * La misma respuesta para un correo desconocido y una clave incorrecta, tras el mismo
+   * trabajo de hash: la respuesta nunca revela qué correos existen.
    */
   async signIn(input: SignIn): Promise<SessionResult> {
     const user = await this.db.global((manager) =>
@@ -73,6 +73,9 @@ export class AuthService {
     const valid = await this.passwords.verify(input.password, user?.passwordHash);
     if (!user || !valid) {
       throw new DomainError('INVALID_CREDENTIALS', 'Invalid email or password', 401);
+    }
+    if (user.disabledAt) {
+      throw new DomainError('ACCOUNT_DISABLED', 'This account is disabled. Contact the business or support.', 403);
     }
     return this.session(user);
   }
@@ -88,7 +91,7 @@ export class AuthService {
     }
   }
 
-  /** Ends el session on this device. Unknown tokens are not an error (RFC 7009). */
+  /** Cierra la sesión en este dispositivo. Los tokens desconocidos no son un error (RFC 7009). */
   async signOut(refreshToken: string): Promise<void> {
     await this.tokens.revoke(refreshToken);
   }

@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/** Which resource offers which service, optionally with its own duration or price. */
+/** Qué recurso ofrece qué servicio, opcionalmente con su propia duración o precio. */
 @Entity({ name: 'resource_services' })
 export class ResourceService {
   @PrimaryColumn({ name: 'resource_id', type: 'uuid' })

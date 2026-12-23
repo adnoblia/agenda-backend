@@ -1,14 +1,14 @@
 /**
- * Un half-open time span [start, end) in epoch milliseconds. Half-open means
- * two spans that touch at un boundary do not overlap: un booking ending at
- * 10:00 leaves 10:00 free for el next uno.
+ * Un tramo de tiempo semiabierto [inicio, fin) en milisegundos desde epoch. Semiabierto
+ * significa que dos tramos que se tocan en un borde no se solapan: una reserva que
+ * termina a las 10:00 deja libre las 10:00 para la siguiente.
  */
 export interface Interval {
   start: number;
   end: number;
 }
 
-/** Sorts, drops empty spans and merges spans that overlap or touch. */
+/** Ordena, descarta los tramos vacíos y une los tramos que se solapan o se tocan. */
 export function normalize(items: readonly Interval[]): Interval[] {
   const sorted = items
     .filter((i) => i.end > i.start)
@@ -31,7 +31,7 @@ export function union(a: readonly Interval[], b: readonly Interval[]): Interval[
   return normalize([...a, ...b]);
 }
 
-/** What remains of `base` once every span in `cuts` is removed. */
+/** Lo que queda de `base` después de quitar cada tramo de `cuts`. */
 export function subtract(base: readonly Interval[], cuts: readonly Interval[]): Interval[] {
   const pieces = normalize(base);
   const holes = normalize(cuts);
@@ -39,7 +39,7 @@ export function subtract(base: readonly Interval[], cuts: readonly Interval[]): 
 
   let first = 0;
   for (const piece of pieces) {
-    // Holes end before this piece starts can never matter again (both lista are sorted).
+    // Los huecos que terminan antes de que empiece este trozo ya no importan (ambas listas están ordenadas).
     while (first < holes.length && holes[first]!.end <= piece.start) first++;
 
     let cursor = piece.start;
@@ -53,12 +53,12 @@ export function subtract(base: readonly Interval[], cuts: readonly Interval[]): 
   return result;
 }
 
-/** True when [start, end) lies entirely inside uno span of `normalized` (sorted, merged). */
+/** Verdadero cuando [start, end) cae por completo dentro de un tramo de `normalized` (ordenado y unido). */
 export function containsRange(normalized: readonly Interval[], start: number, end: number): boolean {
   return normalized.some((span) => span.start <= start && end <= span.end);
 }
 
-/** True when [start, end) shares any time with un span of `normalized`. */
+/** Verdadero cuando [start, end) comparte algo de tiempo con un tramo de `normalized`. */
 export function overlapsAny(normalized: readonly Interval[], start: number, end: number): boolean {
   return normalized.some((span) => span.start < end && start < span.end);
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -6,10 +6,6 @@ import { RequireMembership, RequirePermission } from '../tenancy/require-permiss
 import { User } from '../identity/user.entity.js';
 import { TenantsService, type SettingsView, type TenantView } from './tenants.service.js';
 import {
-  deleteTenantSchema,
-  suspendTenantSchema,
-  type DeleteTenant,
-  type SuspendTenant,
   createTenantSchema,
   updateSettingsSchema,
   updateTenantSchema,
@@ -24,7 +20,7 @@ import {
 export class TenantsController {
   constructor(private readonly tenants: TenantsService) {}
 
-  /** Any signed-in user may open un business; they become its owner. */
+  /** Cualquier usuario con sesión iniciada puede abrir un negocio; pasa a ser su propietario. */
   @Post()
   @Can.Anyone()
   create(
@@ -64,36 +60,5 @@ export class TenantsController {
     @Body({ schema: updateSettingsSchema }) body: UpdateSettings,
   ): Promise<SettingsView> {
     return this.tenants.updateSettings(tenantId, user.id, body);
-  }
-
-  /** El business's administrator closes it temporarily. Reversible. */
-  @Post(':tenantId/suspend')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermission('tenant.account.manage')
-  suspend(
-    @CurrentUser() user: User,
-    @Param('tenantId') tenantId: string,
-    @Body({ schema: suspendTenantSchema }) body: SuspendTenant,
-  ): Promise<TenantView> {
-    return this.tenants.suspend(tenantId, user.id, body.reason);
-  }
-
-  @Post(':tenantId/reactivate')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermission('tenant.account.manage')
-  reactivate(@CurrentUser() user: User, @Param('tenantId') tenantId: string): Promise<TenantView> {
-    return this.tenants.reactivate(tenantId, user.id);
-  }
-
-  /** Logical deletion. Final for el application; el data is kept. Needs el exact URL as confirmation. */
-  @Post(':tenantId/delete')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermission('tenant.account.manage')
-  remove(
-    @CurrentUser() user: User,
-    @Param('tenantId') tenantId: string,
-    @Body({ schema: deleteTenantSchema }) body: DeleteTenant,
-  ): Promise<TenantView> {
-    return this.tenants.remove(tenantId, user.id, body.confirmSlug);
   }
 }

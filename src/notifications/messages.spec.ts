@@ -1,4 +1,4 @@
-import { escapeHtml, formatMoney, formatWhen, bookingMessages, type BookingFacts } from './messages.js';
+import { escapeHtml, formatMoney, formatWhen, bookingMessages, paymentWhatsappParams, type BookingFacts } from './messages.js';
 
 const facts: BookingFacts = {
   businessName: 'Clínica Sur',
@@ -46,5 +46,43 @@ describe('booking messages', () => {
   it('describes a reminder by how far ahead it is', () => {
     expect(bookingMessages.reminder(facts, 24).subject).toMatch(/mañana/);
     expect(bookingMessages.reminder(facts, 1).subject).toMatch(/pronto/);
+  });
+
+  describe('pago por transferencia', () => {
+    const pago: BookingFacts = {
+      ...facts,
+      businessPhone: '+541155550100',
+      paymentHolder: 'Ana Pérez',
+      paymentAccount: '0000003100012345678901',
+      paymentAlias: 'ana.<peluqueria>',
+    };
+
+    it('asks for the transfer: amount, holder, account and alias, and where to send the receipt', () => {
+      const msg = bookingMessages.paymentRequested(pago);
+      expect(msg.subject).toContain('Clínica Sur');
+      expect(msg.text).toContain(formatMoney(1250000, 'ARS'));
+      expect(msg.text).toContain('Titular: Ana Pérez');
+      expect(msg.text).toContain('Cuenta: 0000003100012345678901');
+      expect(msg.text).toContain('Alias: ana.<peluqueria>');
+      expect(msg.text).toContain('comprobante por WhatsApp al +541155550100');
+    });
+
+    it('escapes the alias in the HTML part', () => {
+      const msg = bookingMessages.paymentRequested(pago);
+      expect(msg.html).toContain('ana.&lt;peluqueria&gt;');
+      expect(msg.html).not.toContain('ana.<peluqueria>');
+    });
+
+    it('sends the WhatsApp template the amount and the payment data after the usual five values', () => {
+      const params = paymentWhatsappParams(pago);
+      expect(params).toHaveLength(10);
+      expect(params.slice(5)).toEqual([
+        formatMoney(1250000, 'ARS'),
+        'Ana Pérez',
+        '0000003100012345678901',
+        'ana.<peluqueria>',
+        '+541155550100',
+      ]);
+    });
   });
 });

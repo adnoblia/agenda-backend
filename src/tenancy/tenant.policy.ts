@@ -6,6 +6,7 @@ import { Membership } from '../staff/membership.entity.js';
 import { Role } from '../roles/role.entity.js';
 import type { Permission } from '../roles/permissions.js';
 import { Resource } from '../resources/resource.entity.js';
+import { Location } from '../locations/location.entity.js';
 import type { User } from '../identity/user.entity.js';
 import { Tenant, type TenantStatus } from '../tenants/tenant.entity.js';
 
@@ -16,69 +17,88 @@ interface ActiveMembership {
 }
 
 /**
- * El only permission that still works on un suspended business: it is how
- * el business is reactivated. Un deleted business answers nothing.
- */
-const WORKS_WHILE_SUSPENDED: Permission = 'tenant.account.manage';
-
-/**
- * Answers "may this user do X in this tenant?" from el database on every
- * call. Roles are never read from token claims, so un role change or a
- * deactivated membership applies on el very next request.
+ * Responde "¿puede este usuario hacer X en este inquilino?" consultando la base de datos en
+ * cada llamada. Los roles nunca se leen de los claims del token, así un cambio de rol o una
+ * membresía desactivada se aplican en la siguiente solicitud.
  *
- * Abilities take el user first and may receive `null` for un guest, which
- * must be denied.
+ * Las capacidades reciben primero al usuario y pueden recibir `null` para un invitado, que
+ * debe ser rechazado.
  */
+export type BookingReadScope =
+  | { all: true; contact: boolean }
+  | { all: false; membershipId: string; contact: boolean };
+
 @Policy()
 @Injectable()
 export class TenantPolicy {
   constructor(private readonly db: DatabaseContext) {}
 
-  /** Active membership in el tenant, any role. */
+  /** Membresía activa en el inquilino, con cualquier rol. */
   async isMember(user: User | null, tenantId: string): Promise<boolean> {
     const membership = await this.activeMembership(user, tenantId);
     return membership !== null && membership.tenantStatus === 'active';
   }
 
-  /** Active membership whose role holds `permission`. */
+  /** Membresía activa cuyo rol tiene `permission`. */
   async can(user: User | null, tenantId: string, permission: Permission): Promise<boolean> {
     const membership = await this.activeMembership(user, tenantId);
     if (!membership) return false;
     if (membership.permissions.includes(permission) === false) return false;
-    if (membership.tenantStatus === 'active') return true;
-    return membership.tenantStatus === 'suspended' && permission === WORKS_WHILE_SUSPENDED;
+    return membership.tenantStatus === 'active';
   }
 
-  /** Schedules of uno resource (see resourceAccess). */
+  /** Horarios de un recurso (ver resourceAccess). */
   async canManageSchedule(user: User | null, tenantId: string, resourceId: string): Promise<boolean> {
     return this.resourceAccess(user, tenantId, resourceId, 'schedules');
   }
 
-  /** Bookings of uno resource: `bookings.manage.any`, or `bookings.manage.own` for uno's own agenda. */
+  /** Reservas de un recurso: `bookings.manage.any`, o `bookings.manage.own` para la propia agenda. */
   async canManageBooking(user: User | null, tenantId: string, resourceId: string): Promise<boolean> {
     return this.resourceAccess(user, tenantId, resourceId, 'bookings');
   }
 
   /**
-   * Which bookings un staff member may read: all of them with `bookings.read.any`,
-   * only their own agenda with `bookings.read.own`, otherwise nothing.
+   * Confirmar una reserva: `bookings.manage.any`, o `bookings.confirm.own` sobre la propia
+   * agenda. Es lo único que un puesto puede hacer sobre una reserva además de verla.
+   */
+  async canConfirmBooking(user: User | null, tenantId: string, resourceId: string): Promise<boolean> {
+    if (!isUuid(resourceId)) return false;
+    const membership = await this.activeMembership(user, tenantId);
+    if (!membership || membership.tenantStatus !== 'active') return false;
+    if (membership.permissions.includes('bookings.manage.any')) return true;
+    if (!membership.permissions.includes('bookings.confirm.own')) return false;
+    return this.ownsResource(user, tenantId, resourceId, membership.id);
+  }
+
+  /**
+   * Qué reservas puede leer un miembro del personal: todas con `bookings.read.any`,
+   * solo su propia agenda con `bookings.read.own`, y si no, ninguna.
+   * `contact` indica si además ve el teléfono del cliente: lo ven quienes gestionan o
+   * confirman esas reservas, no quien solo las mira.
    */
   async bookingReadScope(
     user: User | null,
     tenantId: string,
-  ): Promise<{ all: true } | { all: false; membershipId: string } | null> {
+  ): Promise<BookingReadScope | null> {
     const membership = await this.activeMembership(user, tenantId);
     if (!membership || membership.tenantStatus !== 'active') return null;
-    if (membership.permissions.includes('bookings.read.any')) return { all: true };
-    if (membership.permissions.includes('bookings.read.own')) {
-      return { all: false, membershipId: membership.id };
+    const { permissions } = membership;
+    if (permissions.includes('bookings.read.any')) {
+      return { all: true, contact: permissions.includes('bookings.manage.any') };
+    }
+    if (permissions.includes('bookings.read.own')) {
+      return {
+        all: false,
+        membershipId: membership.id,
+        contact: permissions.includes('bookings.confirm.own'),
+      };
     }
     return null;
   }
 
   /**
-   * `<area>.manage.any` covers every resource; `<area>.manage.own` covers only
-   * el resource linked to el caller's own membership.
+   * `<area>.manage.any` cubre todos los recursos; `<area>.manage.own` cubre solo
+   * el recurso vinculado a la propia membresía de quien llama.
    */
   private async resourceAccess(
     user: User | null,
@@ -91,7 +111,16 @@ export class TenantPolicy {
     if (!membership || membership.tenantStatus !== 'active') return false;
     if (membership.permissions.includes(`${area}.manage.any` as Permission)) return true;
     if (!membership.permissions.includes(`${area}.manage.own` as Permission)) return false;
+    return this.ownsResource(user, tenantId, resourceId, membership.id);
+  }
 
+  /** El recurso es la agenda vinculada a esa membresía. */
+  private async ownsResource(
+    user: User | null,
+    tenantId: string,
+    resourceId: string,
+    membershipId: string,
+  ): Promise<boolean> {
     const owner = await this.db.withTenant(
       tenantId,
       (manager) =>
@@ -101,7 +130,7 @@ export class TenantPolicy {
         }),
       user?.id,
     );
-    return owner !== null && owner.membershipId === membership.id;
+    return owner !== null && owner.membershipId === membershipId;
   }
 
   private async activeMembership(
@@ -118,6 +147,16 @@ export class TenantPolicy {
           select: { id: true, roleId: true },
         });
         if (!membership) return null;
+
+        // Una persona cuya agenda está en una sede suspendida no atiende hasta que se reactive la sede.
+        const enSedeSuspendida = await manager
+          .createQueryBuilder(Resource, 'r')
+          .innerJoin(Location, 'l', 'l.id = r.locationId')
+          .where('r.tenantId = :tenantId', { tenantId })
+          .andWhere('r.membershipId = :membershipId', { membershipId: membership.id })
+          .andWhere('l.suspendedAt IS NOT NULL')
+          .getCount();
+        if (enSedeSuspendida > 0) return null;
 
         const role = await manager.findOne(Role, {
           where: { id: membership.roleId, tenantId },

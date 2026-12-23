@@ -1,7 +1,7 @@
 import { InMemoryMailTransport, LogMailTransport, SmtpTransport } from '@nestjs/mail';
 import type { Env } from '../config/env.schema.js';
 
-/** Compartido by el mail module and by tests, which read what was sent from it. */
+/** Compartido por el módulo de correo y por las pruebas, que leen desde aquí lo que se envió. */
 export const memoryMailbox = new InMemoryMailTransport();
 
 export function mailTransportFor(env: Env) {

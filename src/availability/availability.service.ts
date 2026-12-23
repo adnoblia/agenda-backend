@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DateTime } from 'luxon';
-import { In } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { DatabaseContext } from '../database/database-context.js';
 import { Tenant } from '../tenants/tenant.entity.js';
 import { TenantSettings } from '../tenants/tenant-settings.entity.js';
@@ -8,6 +8,7 @@ import { BookableService } from '../services/bookable-service.entity.js';
 import { ResourceService } from '../resources/resource-service.entity.js';
 import { Resource } from '../resources/resource.entity.js';
 import { Location } from '../locations/location.entity.js';
+import { suspendedLocationIds } from '../locations/suspended-locations.js';
 import { findSlots } from './engine/slots.js';
 import { startOfLocalDay, toLocalParts } from './engine/working-time.js';
 import { loadResourceInputs } from './resource-inputs.js';
@@ -24,8 +25,29 @@ export interface SlotView {
 }
 
 export interface CatalogView {
-  tenant: { name: string; slug: string; timezone: string; currency: string; locale: string };
-  services: { id: string; name: string; durationMinutes: number; priceCents: number; currency: string }[];
+  tenant: {
+    name: string;
+    slug: string;
+    timezone: string;
+    currency: string;
+    locale: string;
+    requireCustomerPhone: boolean;
+    payment: {
+      holder: string | null;
+      account: string | null;
+      alias: string | null;
+      whatsappPhone: string | null;
+    };
+  };
+  services: {
+    id: string;
+    name: string;
+    category: string | null;
+    durationMinutes: number;
+    priceCents: number;
+    currency: string;
+    requiresPayment: boolean;
+  }[];
   resources: {
     id: string;
     name: string;
@@ -41,26 +63,29 @@ export class AvailabilityService {
   constructor(private readonly db: DatabaseContext) {}
 
   /**
-   * Bookable slots of un service for un public business. Only active services,
-   * active resources that accept bookings, and only el resources that offer
-   * el service are considered.
+   * Horarios reservables de un servicio para un negocio público. Solo se consideran
+   * los servicios activos, los recursos activos que aceptan reservas y, de ellos,
+   * solo los que ofrecen el servicio.
    */
-  /** Active locations of un public business, for un location picker. */
+  /** Sedes activas de un negocio público, para un selector de sede. */
   async locations(tenantSlug: string): Promise<{ id: string; name: string; timezone: string }[]> {
     const tenant = await this.db.global((manager) =>
       manager.findOne(Tenant, { where: { slug: tenantSlug, status: 'active' }, select: { id: true } }),
     );
     if (!tenant) throw new NotFoundException('Business not found');
     return this.db.withTenant(tenant.id, async (manager) => {
-      const rows = await manager.find(Location, { where: { tenantId: tenant.id, active: true }, order: { name: 'ASC' } });
+      const rows = await manager.find(Location, {
+        where: { tenantId: tenant.id, active: true, suspendedAt: IsNull() },
+        order: { name: 'ASC' },
+      });
       return rows.map((l) => ({ id: l.id, name: l.name, timezone: l.timezone }));
     });
   }
 
   /**
-   * What un public business sells: its active services and el resources that
-   * accept bookings, with el services each uno offers. Lets un booking page
-   * render el whole menu without knowing any id in advance.
+   * Lo que vende un negocio público: sus servicios activos y los recursos que
+   * aceptan reservas, con los servicios que ofrece cada uno. Permite que una página
+   * de reservas muestre todo el menú sin conocer ningún id de antemano.
    */
   async catalog(tenantSlug: string): Promise<CatalogView> {
     const tenant = await this.db.global((manager) =>
@@ -73,10 +98,14 @@ export class AvailabilityService {
         where: { tenantId: tenant.id, active: true },
         order: { name: 'ASC' },
       });
-      const resources = await manager.find(Resource, {
-        where: { tenantId: tenant.id, active: true, acceptsBookings: true },
-        order: { name: 'ASC' },
-      });
+      const settings = await manager.findOneByOrFail(TenantSettings, { tenantId: tenant.id });
+      const hidden = await suspendedLocationIds(manager, tenant.id);
+      const resources = (
+        await manager.find(Resource, {
+          where: { tenantId: tenant.id, active: true, acceptsBookings: true },
+          order: { name: 'ASC' },
+        })
+      ).filter((r) => !r.locationId || !hidden.has(r.locationId));
       const links = await manager.find(ResourceService, { where: { tenantId: tenant.id } });
       const activeServiceIds = new Set(services.map((s) => s.id));
 
@@ -87,13 +116,23 @@ export class AvailabilityService {
           timezone: tenant.timezone,
           currency: tenant.currency,
           locale: tenant.locale,
+          requireCustomerPhone: settings.requireCustomerPhone,
+          // Los datos para transferir: la página los muestra solo si hay algún servicio que pague por adelantado.
+          payment: {
+            holder: settings.paymentHolder,
+            account: settings.paymentAccount,
+            alias: settings.paymentAlias,
+            whatsappPhone: settings.whatsappPhone,
+          },
         },
         services: services.map((s) => ({
           id: s.id,
           name: s.name,
+          category: s.category,
           durationMinutes: s.durationMinutes,
           priceCents: s.priceCents,
           currency: s.currency,
+          requiresPayment: s.requiresPayment,
         })),
         resources: resources.map((r) => ({
           id: r.id,
@@ -122,10 +161,11 @@ export class AvailabilityService {
       });
       if (!service) throw new NotFoundException('Service not found');
 
-      // Only resources that offer this service; optionally narrowed to uno of them.
+      // Solo los recursos que ofrecen este servicio; opcionalmente, reducido a uno de ellos.
       const links = (
         await manager.find(ResourceService, { where: { serviceId: service.id, tenantId: tenant.id } })
       ).filter((l) => query.resourceId === undefined || l.resourceId === query.resourceId);
+      const hidden = await suspendedLocationIds(manager, tenant.id);
       const resources = (
         await manager.find(Resource, {
           where: {
@@ -135,7 +175,11 @@ export class AvailabilityService {
             id: In(links.map((l) => l.resourceId)),
           },
         })
-      ).filter((r) => query.locationId === undefined || r.locationId === query.locationId);
+      ).filter(
+        (r) =>
+          (query.locationId === undefined || r.locationId === query.locationId) &&
+          (!r.locationId || !hidden.has(r.locationId)),
+      );
 
       const slots: SlotView[] = [];
       for (const resource of resources) {
